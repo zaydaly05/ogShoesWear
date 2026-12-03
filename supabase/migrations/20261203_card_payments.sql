@@ -1,4 +1,4 @@
--- Card payments through Paymob.
+-- Card payments through a hosted payment page.
 -- Card orders hold their stock for 60 minutes while the customer pays.
 -- Payment results can only be recorded by the store's server, which proves
 -- itself with a random token kept in private.app_secrets (never exposed).
@@ -188,7 +188,7 @@ begin
                             'lines', lines);
 end $$;
 
--- Server only: link the Paymob intention to the order.
+-- Server only: link the payment session to the order.
 create or replace function public.payment_attach(p_token text, p_order_number text, p_intention_id text, p_gateway_order_id text)
 returns void language plpgsql security definer set search_path = '' as $$
 begin
@@ -197,7 +197,7 @@ begin
    where order_number = p_order_number and payment_method = 'card';
 end $$;
 
--- Server only: Paymob could not start the payment, so give the stock back now.
+-- Server only: the payment page could not be opened, so give the stock back now.
 create or replace function public.payment_abandon(p_token text, p_order_number text)
 returns boolean language plpgsql security definer set search_path = '' as $$
 declare oid uuid;
@@ -208,7 +208,7 @@ begin
   return private.release_order(oid, 'Payment page could not be opened; stock released.');
 end $$;
 
--- Server only: record a verified Paymob transaction. Safe to call twice for the same transaction.
+-- Server only: record a verified card transaction. Safe to call twice for the same transaction.
 create or replace function public.payment_record(p_token text, p_order_number text, p_gateway_order_id text,
   p_txn_id text, p_success boolean, p_pending boolean, p_amount_cents bigint, p_currency text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -231,7 +231,7 @@ begin
         and upper(p_currency) = upper(o.currency);
 
   insert into public.payments (order_id, provider, gateway_txn_id, amount, status, paid_at)
-  values (o.id, 'paymob', p_txn_id, p_amount_cents / 100.0,
+  values (o.id, 'kashier', p_txn_id, p_amount_cents / 100.0,
           case when ok then 'paid' when p_pending then 'pending' else 'failed' end,
           case when ok then now() end)
   on conflict (gateway_txn_id) do nothing;
@@ -241,7 +241,7 @@ begin
   if not ok then
     if p_success and not p_pending then
       update public.orders set notes = concat_ws(E'\n', notes,
-        format('Paymob txn %s amount %s %s does not match order total; check manually.', p_txn_id, p_amount_cents, p_currency))
+        format('Kashier txn %s amount %s %s does not match order total; check manually.', p_txn_id, p_amount_cents, p_currency))
        where id = o.id;
       return jsonb_build_object('result', 'amount_mismatch', 'status', o.status, 'order_number', o.order_number);
     end if;
@@ -260,7 +260,7 @@ begin
                where oi.order_id = o.id for update of pv loop
       if it.free < it.quantity then
         update public.orders set notes = concat_ws(E'\n', notes,
-          format('Paid by card (Paymob txn %s) after the stock hold expired, and an item is now sold out. Refund or contact the customer.', p_txn_id))
+          format('Paid by card (Kashier txn %s) after the stock hold expired, and an item is now sold out. Refund or contact the customer.', p_txn_id))
          where id = o.id;
         return jsonb_build_object('result', 'paid_but_sold_out', 'status', 'cancelled', 'order_number', o.order_number);
       end if;

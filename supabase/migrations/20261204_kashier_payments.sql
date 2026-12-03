@@ -1,4 +1,4 @@
--- Kashier replaces Paymob. payment_record gains a provider argument (last, with a
+-- Kashier card payments. payment_record gains a provider argument (last, with a
 -- default, so older callers keep working) and lets a pending transaction be
 -- upgraded when the final result arrives under the same transaction id.
 drop function if exists public.payment_record(text, text, text, text, boolean, boolean, bigint, text);
@@ -18,7 +18,7 @@ declare
   new_status text;
 begin
   perform private.check_server_token(p_token);
-  if p_provider not in ('kashier', 'paymob') then raise exception 'INVALID_PROVIDER'; end if;
+  if p_provider <> 'kashier' then raise exception 'INVALID_PROVIDER'; end if;
 
   select * into o from public.orders
    where (p_order_number is not null and order_number = p_order_number)
