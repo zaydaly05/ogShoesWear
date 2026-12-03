@@ -97,7 +97,10 @@ const en = {
   shop: {
     title: "The collection", filter: "Filter by style", who: "Who it's for", sort: "Sort",
     sorts: { featured: "Featured", "price-asc": "Price: low to high", "price-desc": "Price: high to low", name: "Name" } as Record<string, string>,
-    empty: "No shoes match these filters.", clear: "Clear filters"
+    empty: "No shoes match these filters.", clear: "Clear filters",
+    size: "Size", anySize: "Any size", sizeOpt: (n: number) => `EU ${n}`,
+    emptySize: (n: number) => `Nothing in EU ${n} matches right now. Try another style or size, or check back soon.`,
+    sizeGuide: "Not sure of your size?"
   },
   card: {
     view: (name: string, colour: string) => `View ${name}, ${colour}`,
@@ -344,7 +347,10 @@ const ar: Dict = {
   shop: {
     title: "المجموعة", filter: "فلتر حسب الستايل", who: "لمين", sort: "الترتيب",
     sorts: { featured: "المميز", "price-asc": "السعر: من الأقل للأعلى", "price-desc": "السعر: من الأعلى للأقل", name: "الاسم" },
-    empty: "مفيش أحذية مطابقة للفلاتر دي.", clear: "امسح الفلاتر"
+    empty: "مفيش أحذية مطابقة للفلاتر دي.", clear: "امسح الفلاتر",
+    size: "المقاس", anySize: "كل المقاسات", sizeOpt: (n) => `مقاس ${n}`,
+    emptySize: (n) => `مفيش حاجة متاحة مقاس ${n} دلوقتي. جرّب ستايل أو مقاس تاني، أو ارجع بعدين.`,
+    sizeGuide: "مش متأكد من مقاسك؟"
   },
   card: {
     view: (name, colour) => `اعرض ${name}، ${colour}`,

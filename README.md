@@ -78,6 +78,20 @@ On the product page in the admin, type the **pairs on your shelf** for each colo
 
 Saving a product updates the shop within seconds. Hidden shoes leave the shop and checkout but keep their page, which says they're no longer available. A shoe's web address locks once it has been on sale so old links keep working.
 
+### New-order alerts
+
+Every order that's ready to pack (a cash order when it's placed, a card order once it's paid) shows up straight away:
+
+- **In the admin:** a red count on **Orders**, a pop-up with the customer, total and an **Open order** button, a short chime (switch it off under **New-order alerts** in the side menu), and the count in the browser tab. The count clears when you open the Orders list.
+- **On your phone, even with the site closed:** in the admin side menu tap **Notify this device** and allow notifications. You get a test message straight away. Works on Android (Chrome) and on computers. On iPhone, first open the site in Safari, tap Share, then **Add to Home Screen**, open OG from the home screen, sign in, and turn it on there. Do this on each device you want alerts on.
+
+How it works: a database trigger records the order in `order_alerts` and calls `/api/push/new-order` on the website, which sends the notification with Web Push. No outside account is needed. The Vercel variables `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `PUSH_SECRET` are set, and `PUSH_SECRET` must match the `push_secret` entry in the Supabase vault. If you ever change it, change both.
+
+### Packing slips and the sales spreadsheet
+
+- On any order, **Packing slip** opens a printable page for the box: customer, phone and address in large type, what the courier collects (or "Paid. Collect nothing"), a tick box per item, and a returns note in English and Arabic. Press **Print slip**.
+- On **Orders**, **Download spreadsheet** saves the orders matching the current filters (status, payment, dates) as a CSV file that opens in Excel or Google Sheets: one row per order with items, pairs, delivery, discount, promo code and total. Unpaid card checkouts are left out unless you filter for them.
+
 ### Promo codes
 
 **Admin > Promo codes** creates a code such as `OG10`: percent off, an amount off in EGP, or free delivery, with an optional minimum bag total, total number of uses, last day, and one use per customer. Switch a code off at any time. Customers type the code in the order summary at checkout and see the discount before ordering; the database checks it again when the order is placed, so an expired or used-up code can't slip through. One code per order.

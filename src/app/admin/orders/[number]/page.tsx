@@ -33,7 +33,10 @@ export default async function AdminOrder({ params }: { params: Promise<{ number:
           <h1>{o.order_number}</h1>
           <p className="lede">{formatDateTime(o.created_at)}, {o.payment_method === "cod" ? "cash on delivery" : "card"}{o.user_id ? ", signed-in customer" : ", guest"}</p>
         </div>
-        <span className="status-pill big" data-status={o.status}>{statusLabel(o.status)}</span>
+        <div className="page-head-actions">
+          <Link className="btn btn-ghost btn-small" href={`/admin/orders/${o.order_number}/slip`}>Packing slip</Link>
+          <span className="status-pill big" data-status={o.status}>{statusLabel(o.status)}</span>
+        </div>
       </header>
       <div className="order-grid">
         <div>

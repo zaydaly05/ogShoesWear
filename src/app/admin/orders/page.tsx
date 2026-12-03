@@ -56,7 +56,12 @@ export default async function AdminOrders({ searchParams }: { searchParams: Prom
         <Link className="btn btn-ghost btn-small" href="/admin/orders">Clear</Link>
       </form>
       {error && <p className="notice notice-error">Orders couldn&apos;t load. Refresh the page.</p>}
-      <p className="result-count">{count ?? 0} {count === 1 ? "order" : "orders"}</p>
+      <div className="page-head">
+        <p className="result-count">{count ?? 0} {count === 1 ? "order" : "orders"}</p>
+        <a className="btn btn-ghost btn-small" href={`/admin/orders/export?${new URLSearchParams(Object.entries({ status: sp.status, method: sp.method, from: sp.from, to: sp.to }).filter(([, v]) => v) as [string, string][])}`} download>
+          Download spreadsheet
+        </a>
+      </div>
       {orders && orders.length > 0 ? (
         <ul className="order-list admin-orders">
           {orders.map(o => {

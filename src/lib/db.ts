@@ -60,6 +60,29 @@ export async function getStock(p: Product): Promise<StockMap | null> {
   }
 }
 
+/**
+ * EU sizes with at least one pair available, per shoe (by web address), across all colours.
+ * Cached for 60 seconds. Null when the database can't be reached.
+ */
+export async function getSizesInStock(): Promise<Record<string, number[]> | null> {
+  if (!dbEnabled()) return null;
+  try {
+    const rows = await rest<{ size_eu: number; stock_qty: number; reserved_qty: number; colorway: { is_active: boolean; product: { slug: string } | null } | null }[]>(
+      "product_variants?select=size_eu,stock_qty,reserved_qty,colorway:product_colorways(is_active,product:products(slug))&stock_qty=gt.0",
+      { next: { revalidate: 60, tags: ["stock"] } }
+    );
+    const out: Record<string, Set<number>> = {};
+    for (const r of rows) {
+      const slug = r.colorway?.product?.slug;
+      if (!slug || !r.colorway?.is_active || r.stock_qty - r.reserved_qty <= 0) continue;
+      (out[slug] ??= new Set()).add(Number(r.size_eu));
+    }
+    return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, [...v].sort((a, b) => a - b)]));
+  } catch {
+    return null;
+  }
+}
+
 export interface Customer { name: string; phone: string; email?: string; governorate: string; city: string; address: string; notes?: string }
 export interface PlacedOrder {
   order_number: string; subtotal: number; shipping: number; discount: number; total: number;

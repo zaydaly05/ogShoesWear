@@ -30,8 +30,12 @@ export default function ProductBuy({ p, children }: { p: Product; children: Reac
   const colourSoldOut = stock ? sizesFor(p).every(s => left(s) === 0) : false;
 
   useEffect(() => {
-    const c = Number(new URLSearchParams(window.location.search).get("c"));
+    const q = new URLSearchParams(window.location.search);
+    const c = Number(q.get("c"));
     if (Number.isInteger(c) && c > 0 && c < p.colorways.length) setCi(c);
+    // Arriving from the shop's size filter: pick that size (cleared below if it's sold out in this colour).
+    const sz = Number(q.get("size"));
+    if (sizesFor(p).includes(sz)) setSize(sz);
     const ctrl = new AbortController();
     fetch(`/api/stock/${p.id}`, { signal: ctrl.signal })
       .then(r => (r.ok ? r.json() : null))

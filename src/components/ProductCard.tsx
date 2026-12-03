@@ -10,13 +10,16 @@ import { useStore } from "./StoreProvider";
 import { tint, type Product } from "@/lib/products";
 import { useI18n } from "./I18nProvider";
 
-export default function ProductCard({ p }: { p: Product }) {
+export default function ProductCard({ p, size }: { p: Product; size?: number }) {
   const [ci, setCi] = useState(0);
   const { wish, toggleWish } = useStore();
   const { t, cat } = useI18n();
   const wished = wish.includes(p.id);
   const cw = p.colorways[ci];
-  const href = `/shoes/${p.id}${ci ? `?c=${ci}` : ""}`;
+  const q = new URLSearchParams();
+  if (ci) q.set("c", String(ci));
+  if (size) q.set("size", String(size));
+  const href = `/shoes/${p.id}${q.size ? `?${q}` : ""}`;
 
   return (
     <li className="product-card">
