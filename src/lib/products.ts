@@ -40,7 +40,7 @@ const KID_SIZES = [28, 29, 30, 31, 32, 33, 34, 35];
 export const PRODUCTS: Product[] = [
   {
     id: "og-one-high", name: "OG One High", category: "lifestyle", gender: "unisex",
-    silhouette: "high", price: 129, badge: "Bestseller",
+    silhouette: "high", price: 3299, badge: "Bestseller",
     description: "The pair from our logo. A padded high-top with a stitched leather upper, a cupsole that grips, and a collar that hugs the ankle without rubbing.",
     features: ["Full-grain leather upper", "Padded ankle collar", "Rubber cupsole", "Removable foam insole"],
     colorways: [
@@ -51,7 +51,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: "og-street-low", name: "OG Street Low", category: "lifestyle", gender: "unisex",
-    silhouette: "low", price: 99, badge: "New",
+    silhouette: "low", price: 2499, badge: "New",
     description: "An everyday low-top that goes with jeans, shorts and joggers. Soft suede overlays, a cushioned footbed and a flat gum sole.",
     features: ["Suede and mesh upper", "Cushioned footbed", "Gum rubber outsole", "Reinforced toe"],
     colorways: [
@@ -62,7 +62,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: "og-runner-x", name: "OG Runner X", category: "running", gender: "men",
-    silhouette: "runner", price: 139, badge: "New",
+    silhouette: "runner", price: 3499, badge: "New",
     description: "A light daily trainer with a springy foam midsole and a breathable knit upper. Built for easy miles and long days on your feet.",
     features: ["Engineered knit upper", "Responsive foam midsole", "Heel pull tab", "Weight: 255 g (size 42)"],
     colorways: [
@@ -73,7 +73,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: "og-court-pro", name: "OG Court Pro", category: "basketball", gender: "men",
-    silhouette: "high", price: 159,
+    silhouette: "high", price: 3999,
     description: "A supportive basketball high-top with a locked-in heel, a wide base for quick cuts and herringbone traction for indoor courts.",
     features: ["Lockdown heel counter", "Herringbone traction", "Impact-absorbing midsole", "Wide forefoot base"],
     colorways: [
@@ -83,7 +83,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: "og-trail-grip", name: "OG Trail Grip", category: "running", gender: "unisex",
-    silhouette: "runner", price: 149,
+    silhouette: "runner", price: 3799,
     description: "For dirt paths and wet pavement. Deep lugs, a protective toe bumper and a water-resistant mesh that dries fast.",
     features: ["Water-resistant mesh", "4 mm grip lugs", "Toe bumper", "Rock plate underfoot"],
     colorways: [
@@ -93,7 +93,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: "og-slip-lite", name: "OG Slip Lite", category: "lifestyle", gender: "women",
-    silhouette: "low", price: 79,
+    silhouette: "low", price: 1899,
     description: "A slip-on with elastic side panels and a soft, flexible sole. Easy on, easy off, and light enough to pack anywhere.",
     features: ["Elastic side gores", "Flexible rubber sole", "Washable insole", "Weight: 190 g (size 38)"],
     colorways: [
@@ -104,7 +104,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: "og-mini-high", name: "OG Mini High", category: "kids", gender: "kids",
-    silhouette: "high", price: 69, badge: "Kids", sizes: KID_SIZES,
+    silhouette: "high", price: 1599, badge: "Kids", sizes: KID_SIZES,
     description: "Our high-top in kid sizes, with a hook-and-loop strap so they can put it on by themselves and a tough rubber toe for the playground.",
     features: ["Hook-and-loop strap", "Rubber toe guard", "Non-marking sole", "Sizes 28 to 35"],
     colorways: [
@@ -114,7 +114,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: "og-mini-runner", name: "OG Mini Runner", category: "kids", gender: "kids",
-    silhouette: "runner", price: 59, badge: "Kids", sizes: KID_SIZES,
+    silhouette: "runner", price: 1399, badge: "Kids", sizes: KID_SIZES,
     description: "A light runner for school days and weekends, with a bungee lace so there's nothing to tie.",
     features: ["Bungee lace", "Breathable mesh", "Grippy rubber pods", "Sizes 28 to 35"],
     colorways: [
@@ -124,7 +124,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: "og-classic-low", name: "OG Classic Low", category: "lifestyle", gender: "women",
-    silhouette: "low", price: 89, compareAt: 109, badge: "Sale",
+    silhouette: "low", price: 2199, compareAt: 2699, badge: "Sale",
     description: "A clean leather court shoe that goes with everything. Slim profile, soft lining and a sole that lasts.",
     features: ["Smooth leather upper", "Soft textile lining", "Stitched cupsole", "Perforated toe"],
     colorways: [
@@ -134,7 +134,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: "og-flight-mid", name: "OG Flight Mid", category: "basketball", gender: "unisex",
-    silhouette: "high", price: 119, compareAt: 145, badge: "Sale",
+    silhouette: "high", price: 2999, compareAt: 3599, badge: "Sale",
     description: "A mid-cut hooper that also works off court. Ankle support without the bulk and a cushioned heel for hard landings.",
     features: ["Mid-cut collar", "Heel cushioning unit", "Synthetic leather upper", "Pivot circle outsole"],
     colorways: [
@@ -144,7 +144,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: "og-tempo", name: "OG Tempo", category: "running", gender: "women",
-    silhouette: "runner", price: 129,
+    silhouette: "runner", price: 3299,
     description: "A faster trainer for interval days, with a firmer forefoot for push-off and a soft heel for landing.",
     features: ["Dual-density midsole", "Lightweight mesh", "Reflective details", "Weight: 215 g (size 38)"],
     colorways: [
@@ -154,7 +154,7 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: "og-weekend", name: "OG Weekend", category: "lifestyle", gender: "men",
-    silhouette: "low", price: 95,
+    silhouette: "low", price: 2299,
     description: "A canvas low-top for warm days. Breathable, washable and ready to get a little scuffed.",
     features: ["Cotton canvas upper", "Vulcanised rubber sole", "Metal eyelets", "Washable"],
     colorways: [

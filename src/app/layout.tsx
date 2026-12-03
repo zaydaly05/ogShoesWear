@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque } from "next/font/google";
-import { Suspense } from "react";
 import "./globals.css";
 import { StoreProvider } from "@/components/StoreProvider";
 import Header from "@/components/Header";
@@ -32,7 +31,9 @@ const orgLd = {
   logo: `${SITE_URL}/assets/logo.png`,
   email: STORE.email,
   founder: { "@type": "Person", name: "Osama Ghanem" },
-  paymentAccepted: "Cash, Credit Card"
+  paymentAccepted: "Cash, Credit Card",
+  currenciesAccepted: "EGP",
+  areaServed: { "@type": "Country", name: "Egypt" }
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -45,7 +46,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <div className="promo-bar" role="note">
             <p>Free delivery on orders over {formatMoney(STORE.freeShippingOver)}. Returns are free within 14 days.</p>
           </div>
-          <Suspense><Header /></Suspense>
+          <Header />
           <main id="main">{children}</main>
           <Footer />
           <Panels />

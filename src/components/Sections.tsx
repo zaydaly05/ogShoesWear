@@ -81,8 +81,8 @@ export function About() {
 
 export function Faq() {
   const items: [string, React.ReactNode][] = [
-    ["How long does delivery take?", "We ship within 24 hours on working days. Most orders arrive in 2 to 4 working days. You'll get a message with tracking once your order is on its way."],
-    ["How do I pay?", "Pay by card, Apple Pay or Google Pay at checkout. Payments are processed by Stripe, so your card details never touch our servers. You can also choose cash on delivery."],
+    ["How long does delivery take?", "We deliver to all 27 governorates in Egypt. Orders ship within 24 hours on working days and most arrive in 2 to 4 working days. We'll call or message you before the courier comes."],
+    ["How do I pay?", "Choose cash on delivery and pay the courier when your shoes arrive, or pay by card at checkout. All prices are in Egyptian pounds (EGP)."],
     ["Can I return or exchange a pair?", "Yes. Send shoes back unworn, in their original box, within 14 days of delivery. We'll exchange the size or refund you in full."],
     ["Are the shoes true to size?", "Yes. Check the size guide above, and if you're between sizes, take the larger one."],
     ["How do I contact you?", <>Email <a href={`mailto:${STORE.email}`}>{STORE.email}</a> or message us on Instagram. We reply within one working day.</>]

@@ -25,13 +25,9 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   };
 }
 
-export default async function ProductPage({ params, searchParams }: {
-  params: Promise<Params>; searchParams: Promise<{ c?: string }>;
-}) {
+export default async function ProductPage({ params }: { params: Promise<Params> }) {
   const p = getProduct((await params).id);
   if (!p) notFound();
-  const c = Number((await searchParams).c);
-  const initialCi = Number.isInteger(c) && c >= 0 && c < p.colorways.length ? c : 0;
   const related = PRODUCTS.filter(x => x.id !== p.id && x.category === p.category).slice(0, 4);
   const more = related.length ? related : PRODUCTS.filter(x => x.id !== p.id).slice(0, 4);
 
@@ -64,7 +60,7 @@ export default async function ProductPage({ params, searchParams }: {
             <li aria-current="page">{p.name}</li>
           </ol>
         </nav>
-        <ProductBuy p={p} initialCi={initialCi}>
+        <ProductBuy p={p}>
           <p className="pd-cat">{categoryLabel(p.category)}, {p.gender}</p>
           <h1 className="pd-title">{p.name}</h1>
           <Price p={p} className="pd-price" />
