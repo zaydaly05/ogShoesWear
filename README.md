@@ -1,32 +1,36 @@
 # OG Shoeswear
 
-Online shoe store for **Osama Ghanem Shoeswear**.
+Online shoe store for **Osama Ghanem Shoeswear**, built with Next.js (App Router, TypeScript) and Stripe.
 
-A fast static site (HTML, CSS, vanilla JavaScript, no build step) with:
+## What's in it
 
-- Live colourway picker in the hero, product quick view, size picker and wishlist
-- Bag with quantity controls and a free-delivery progress bar (saved in the browser)
-- Checkout with validation, cash or card on delivery, and an optional "Send order on WhatsApp" button
-- Search, filters by style and gender, sorting
-- Installable app (web manifest) and offline support (service worker)
-- Google product rich-results data, security headers and caching on Vercel
+- Home page with a live colourway picker, style tiles, filterable collection, size guide and FAQ
+- A page per shoe (`/shoes/[id]`) with colour and size selection, pre-rendered for speed and SEO
+- Bag and saved shoes, kept in the browser
+- Checkout with two options:
+  - **Pay now by card**: Stripe Checkout (cards, Apple Pay, Google Pay). Prices are always taken from the server, never the browser.
+  - **Cash on delivery**: address form, with an optional "Send order on WhatsApp" button
+- Stripe webhook at `/api/webhooks/stripe` for paid orders
+- Sitemap, robots.txt, web app manifest, product structured data, security headers
 
-## Editing the store
+## Edit the store
 
-Everything you'll change day to day is in `js/data.js`:
+- `src/lib/config.ts`: currency, delivery fee and free-delivery threshold, shipping countries, WhatsApp number, contact links
+- `src/lib/products.ts`: products, prices, sale prices (`compareAt`), colourways, sizes. Add `image: "/products/photo.jpg"` to a colourway (file in `public/products/`) to use a real photo.
 
-- `OG_CONFIG`: currency, free-delivery threshold, delivery fee, WhatsApp number, email, social links
-- `OG_PRODUCTS`: products, prices, sale prices (`compareAt`), colourways, sizes
-- To use real photos, add `image: "assets/products/photo.jpg"` to a colourway
+## Set up Stripe
+
+1. In the Stripe Dashboard, copy your secret key (Developers > API keys). Use the `sk_test_...` key while testing.
+2. In Vercel, open the project > Settings > Environment Variables and add `STRIPE_SECRET_KEY`.
+3. In Stripe, add a webhook endpoint (Developers > Webhooks) pointing to `https://<your-domain>/api/webhooks/stripe` with the events `checkout.session.completed` and `checkout.session.async_payment_failed`. Copy its signing secret into `STRIPE_WEBHOOK_SECRET` in Vercel.
+4. Set `NEXT_PUBLIC_SITE_URL` to your domain, then redeploy.
+
+Test card: `4242 4242 4242 4242`, any future date, any CVC.
 
 ## Run locally
 
 ```bash
-python3 -m http.server 8000
+npm install
+cp .env.example .env.local   # then fill in the keys
+npm run dev
 ```
-
-Then open http://localhost:8000.
-
-## Deploy
-
-Deployed on Vercel as a static site. `vercel.json` sets headers.

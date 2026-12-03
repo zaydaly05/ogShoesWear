@@ -1,36 +1,46 @@
-/* ==========================================================================
-   OG Shoeswear store data
-   Edit this file to change prices, products, colorways and store settings.
-   To use real product photos, add `image: "assets/products/your-photo.jpg"`
-   to a colorway. Without an image, the shoe is drawn in that colorway.
-   ========================================================================== */
+import { STORE } from "./config";
 
-window.OG_CONFIG = {
-  storeName: "Osama Ghanem Shoeswear",
-  currency: "USD",          // e.g. "USD", "EGP", "JOD", "SAR", "AED"
-  locale: "en-US",
-  freeShippingOver: 120,    // order subtotal that unlocks free delivery
-  shippingFee: 8,
-  whatsapp: "",             // e.g. "201001234567" (country code, no +). Enables "Send order on WhatsApp".
-  email: "hello@ogshoeswear.com",
-  instagram: "https://instagram.com/",
-  tiktok: "https://tiktok.com/",
-  sizes: [36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46]
-};
+export type Silhouette = "low" | "high" | "runner";
+export type Category = "lifestyle" | "running" | "basketball" | "kids";
+export type Gender = "men" | "women" | "unisex" | "kids";
 
-/* Panel colors for the drawn shoes:
-   upper, toe, heel, stripe, laces, midsole, sole, outline */
+/** Panel colours: upper, toe, heel, stripe, laces, midsole, sole, outline */
+export type Palette = [string, string, string, string, string, string, string, string];
+
+export interface Colorway {
+  name: string;
+  colors: Palette;
+  /** Optional real photo, e.g. "/products/og-one-high-original.jpg" (place files in /public/products) */
+  image?: string;
+}
+
+export interface Product {
+  id: string;
+  name: string;
+  category: Category;
+  gender: Gender;
+  silhouette: Silhouette;
+  price: number;
+  compareAt?: number;
+  badge?: "Bestseller" | "New" | "Sale" | "Kids";
+  description: string;
+  features: string[];
+  sizes?: number[];
+  colorways: Colorway[];
+}
+
 const C = {
   ink: "#2B0F9A", cyan: "#27B7DE", volt: "#FFF200", white: "#FFFFFF",
   ice: "#DDEFFF", night: "#170654", coral: "#FF5A6E", mint: "#3FE0B0",
   grape: "#7A3CFF", sand: "#F2D7A6", gum: "#C98A4B", slate: "#5B6378",
   black: "#1A1A2E", cream: "#FFF6E0", orange: "#FF8A1F", sky: "#9ED8FF"
 };
+const KID_SIZES = [28, 29, 30, 31, 32, 33, 34, 35];
 
-window.OG_PRODUCTS = [
+export const PRODUCTS: Product[] = [
   {
     id: "og-one-high", name: "OG One High", category: "lifestyle", gender: "unisex",
-    silhouette: "high", price: 129, badge: "Bestseller", rating: 4.9,
+    silhouette: "high", price: 129, badge: "Bestseller",
     description: "The pair from our logo. A padded high-top with a stitched leather upper, a cupsole that grips, and a collar that hugs the ankle without rubbing.",
     features: ["Full-grain leather upper", "Padded ankle collar", "Rubber cupsole", "Removable foam insole"],
     colorways: [
@@ -41,7 +51,7 @@ window.OG_PRODUCTS = [
   },
   {
     id: "og-street-low", name: "OG Street Low", category: "lifestyle", gender: "unisex",
-    silhouette: "low", price: 99, badge: "New", rating: 4.8,
+    silhouette: "low", price: 99, badge: "New",
     description: "An everyday low-top that goes with jeans, shorts and joggers. Soft suede overlays, a cushioned footbed and a flat gum sole.",
     features: ["Suede and mesh upper", "Cushioned footbed", "Gum rubber outsole", "Reinforced toe"],
     colorways: [
@@ -52,7 +62,7 @@ window.OG_PRODUCTS = [
   },
   {
     id: "og-runner-x", name: "OG Runner X", category: "running", gender: "men",
-    silhouette: "runner", price: 139, badge: "New", rating: 4.7,
+    silhouette: "runner", price: 139, badge: "New",
     description: "A light daily trainer with a springy foam midsole and a breathable knit upper. Built for easy miles and long days on your feet.",
     features: ["Engineered knit upper", "Responsive foam midsole", "Heel pull tab", "Weight: 255 g (size 42)"],
     colorways: [
@@ -63,7 +73,7 @@ window.OG_PRODUCTS = [
   },
   {
     id: "og-court-pro", name: "OG Court Pro", category: "basketball", gender: "men",
-    silhouette: "high", price: 159, badge: null, rating: 4.8,
+    silhouette: "high", price: 159,
     description: "A supportive basketball high-top with a locked-in heel, a wide base for quick cuts and herringbone traction for indoor courts.",
     features: ["Lockdown heel counter", "Herringbone traction", "Impact-absorbing midsole", "Wide forefoot base"],
     colorways: [
@@ -73,7 +83,7 @@ window.OG_PRODUCTS = [
   },
   {
     id: "og-trail-grip", name: "OG Trail Grip", category: "running", gender: "unisex",
-    silhouette: "runner", price: 149, badge: null, rating: 4.6,
+    silhouette: "runner", price: 149,
     description: "For dirt paths and wet pavement. Deep lugs, a protective toe bumper and a water-resistant mesh that dries fast.",
     features: ["Water-resistant mesh", "4 mm grip lugs", "Toe bumper", "Rock plate underfoot"],
     colorways: [
@@ -83,7 +93,7 @@ window.OG_PRODUCTS = [
   },
   {
     id: "og-slip-lite", name: "OG Slip Lite", category: "lifestyle", gender: "women",
-    silhouette: "low", price: 79, badge: null, rating: 4.7,
+    silhouette: "low", price: 79,
     description: "A slip-on with elastic side panels and a soft, flexible sole. Easy on, easy off, and light enough to pack anywhere.",
     features: ["Elastic side gores", "Flexible rubber sole", "Washable insole", "Weight: 190 g (size 38)"],
     colorways: [
@@ -94,10 +104,9 @@ window.OG_PRODUCTS = [
   },
   {
     id: "og-mini-high", name: "OG Mini High", category: "kids", gender: "kids",
-    silhouette: "high", price: 69, badge: "Kids", rating: 4.9,
+    silhouette: "high", price: 69, badge: "Kids", sizes: KID_SIZES,
     description: "Our high-top in kid sizes, with a hook-and-loop strap so they can put it on by themselves and a tough rubber toe for the playground.",
     features: ["Hook-and-loop strap", "Rubber toe guard", "Non-marking sole", "Sizes 28 to 35"],
-    sizes: [28, 29, 30, 31, 32, 33, 34, 35],
     colorways: [
       { name: "Original", colors: [C.cyan, C.cyan, C.volt, C.volt, C.cyan, C.volt, C.cyan, C.ink] },
       { name: "Bubblegum", colors: [C.coral, C.volt, C.volt, C.white, C.white, C.white, C.coral, C.ink] }
@@ -105,10 +114,9 @@ window.OG_PRODUCTS = [
   },
   {
     id: "og-mini-runner", name: "OG Mini Runner", category: "kids", gender: "kids",
-    silhouette: "runner", price: 59, badge: "Kids", rating: 4.8,
+    silhouette: "runner", price: 59, badge: "Kids", sizes: KID_SIZES,
     description: "A light runner for school days and weekends, with a bungee lace so there's nothing to tie.",
     features: ["Bungee lace", "Breathable mesh", "Grippy rubber pods", "Sizes 28 to 35"],
-    sizes: [28, 29, 30, 31, 32, 33, 34, 35],
     colorways: [
       { name: "Lime", colors: [C.mint, C.volt, C.volt, C.ink, C.ink, C.white, C.ink, C.ink] },
       { name: "Ocean", colors: [C.cyan, C.ink, C.ink, C.volt, C.volt, C.white, C.ink, C.ink] }
@@ -116,7 +124,7 @@ window.OG_PRODUCTS = [
   },
   {
     id: "og-classic-low", name: "OG Classic Low", category: "lifestyle", gender: "women",
-    silhouette: "low", price: 89, compareAt: 109, badge: "Sale", rating: 4.6,
+    silhouette: "low", price: 89, compareAt: 109, badge: "Sale",
     description: "A clean leather court shoe that goes with everything. Slim profile, soft lining and a sole that lasts.",
     features: ["Smooth leather upper", "Soft textile lining", "Stitched cupsole", "Perforated toe"],
     colorways: [
@@ -126,7 +134,7 @@ window.OG_PRODUCTS = [
   },
   {
     id: "og-flight-mid", name: "OG Flight Mid", category: "basketball", gender: "unisex",
-    silhouette: "high", price: 119, compareAt: 145, badge: "Sale", rating: 4.7,
+    silhouette: "high", price: 119, compareAt: 145, badge: "Sale",
     description: "A mid-cut hooper that also works off court. Ankle support without the bulk and a cushioned heel for hard landings.",
     features: ["Mid-cut collar", "Heel cushioning unit", "Synthetic leather upper", "Pivot circle outsole"],
     colorways: [
@@ -136,7 +144,7 @@ window.OG_PRODUCTS = [
   },
   {
     id: "og-tempo", name: "OG Tempo", category: "running", gender: "women",
-    silhouette: "runner", price: 129, badge: null, rating: 4.8,
+    silhouette: "runner", price: 129,
     description: "A faster trainer for interval days, with a firmer forefoot for push-off and a soft heel for landing.",
     features: ["Dual-density midsole", "Lightweight mesh", "Reflective details", "Weight: 215 g (size 38)"],
     colorways: [
@@ -146,7 +154,7 @@ window.OG_PRODUCTS = [
   },
   {
     id: "og-weekend", name: "OG Weekend", category: "lifestyle", gender: "men",
-    silhouette: "low", price: 95, badge: null, rating: 4.5,
+    silhouette: "low", price: 95,
     description: "A canvas low-top for warm days. Breathable, washable and ready to get a little scuffed.",
     features: ["Cotton canvas upper", "Vulcanised rubber sole", "Metal eyelets", "Washable"],
     colorways: [
@@ -156,10 +164,22 @@ window.OG_PRODUCTS = [
   }
 ];
 
-window.OG_CATEGORIES = [
+export const CATEGORIES: { id: Category | "all" | "sale"; label: string }[] = [
   { id: "all", label: "All shoes" },
   { id: "lifestyle", label: "Lifestyle" },
   { id: "running", label: "Running" },
   { id: "basketball", label: "Basketball" },
-  { id: "kids", label: "Kids" }
+  { id: "kids", label: "Kids" },
+  { id: "sale", label: "Sale" }
 ];
+
+export const getProduct = (id: string) => PRODUCTS.find(p => p.id === id);
+export const sizesFor = (p: Product) => p.sizes ?? STORE.adultSizes;
+export const categoryLabel = (id: string) => CATEGORIES.find(c => c.id === id)?.label ?? id;
+
+/** Light tint of a hex colour, used behind each shoe */
+export function tint(hex: string, amount = 0.78) {
+  const n = parseInt(hex.slice(1), 16);
+  const mix = (c: number) => Math.round(c + (255 - c) * amount);
+  return `rgb(${mix((n >> 16) & 255)}, ${mix((n >> 8) & 255)}, ${mix(n & 255)})`;
+}
