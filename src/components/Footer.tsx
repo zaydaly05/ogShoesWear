@@ -35,7 +35,7 @@ export default function Footer() {
           </ul>
         </nav>
       </div>
-      <p className="footer-legal">&copy; {new Date().getFullYear()} {STORE.name}. All rights reserved. Card and wallet payments are processed securely by Paymob.</p>
+      <p className="footer-legal">&copy; {new Date().getFullYear()} {STORE.name}. All rights reserved. Card and wallet payments are processed securely by Kashier.</p>
     </footer>
   );
 }

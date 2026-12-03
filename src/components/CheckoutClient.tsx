@@ -97,7 +97,7 @@ export default function CheckoutClient() {
         throw new Error(data.error || "We couldn't place your order. Try again in a moment.");
       }
       if (data.checkoutUrl) {
-        // Card: go to Paymob's secure page. The bag is cleared once the payment is confirmed.
+        // Card: go to Kashier's secure page. The bag is cleared once the payment is confirmed.
         window.location.assign(data.checkoutUrl);
         return;
       }
@@ -148,7 +148,7 @@ export default function CheckoutClient() {
             </label>
             <label className="radio-card">
               <input type="radio" name="method" checked={method === "card"} onChange={() => setMethod("card")} />
-              <span><strong>Pay now by card or wallet</strong>Visa, Mastercard, Meeza or mobile wallet, on Paymob&apos;s secure page.</span>
+              <span><strong>Pay now by card or wallet</strong>Visa, Mastercard, Meeza or mobile wallet, on Kashier&apos;s secure page.</span>
             </label>
           </fieldset>
 
@@ -191,7 +191,7 @@ export default function CheckoutClient() {
               {method === "card" && (
                 <p className="secure-note">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>
-                  You&apos;ll pay on Paymob&apos;s secure page, then come straight back here. We never see or store your card number.
+                  You&apos;ll pay on Kashier&apos;s secure page, then come straight back here. We never see or store your card number.
                 </p>
               )}
             </form>

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import ClearCart from "@/components/ClearCart";
 import { orderStatus, paymentAbandon, paymentRecord, paymentsEnabled } from "@/lib/db";
-import { verifyRedirectHmac } from "@/lib/paymob";
+import { outcome, toCents, verifyRedirect } from "@/lib/kashier";
 import { formatMoney } from "@/lib/format";
 import { STORE } from "@/lib/config";
 
@@ -15,22 +15,23 @@ const REF = /^OG-\d{6}-[0-9A-F]{5}$/;
 export default async function CompletePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const raw = await searchParams;
   const q: Q = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]));
-  const signed = verifyRedirectHmac(q);
+  const signed = verifyRedirect(q);
+  const { success, pending } = outcome(q.paymentStatus);
 
-  // The redirect carries the same signed result as the webhook, so record it too
-  // in case the webhook is slow. Recording the same transaction twice is harmless.
-  let orderNumber = q.merchant_order_id && REF.test(q.merchant_order_id) ? q.merchant_order_id : null;
-  if (signed && paymentsEnabled() && q.id) {
+  // The redirect carries a signed result too, so record it in case the webhook is slow.
+  // Recording the same transaction twice is harmless.
+  let orderNumber = q.merchantOrderId && REF.test(q.merchantOrderId) ? q.merchantOrderId : null;
+  let order = orderNumber ? await orderStatus(orderNumber) : null;
+  if (signed && orderNumber && paymentsEnabled() && q.transactionId) {
     try {
       const r = await paymentRecord({
-        orderNumber, gatewayOrderId: q.order ?? null, txnId: q.id,
-        success: q.success === "true", pending: q.pending === "true",
-        amountCents: Number(q.amount_cents), currency: q.currency ?? ""
+        orderNumber, gatewayOrderId: null, txnId: q.transactionId, success, pending,
+        amountCents: toCents(q.amount, order ? Number(order.total) : undefined), currency: q.currency ?? ""
       });
       orderNumber = r.order_number ?? orderNumber;
+      order = await orderStatus(orderNumber);
     } catch { /* the webhook will record it */ }
   }
-  const order = orderNumber ? await orderStatus(orderNumber) : null;
 
   if (!signed) {
     return (
@@ -42,7 +43,7 @@ export default async function CompletePage({ searchParams }: { searchParams: Pro
     );
   }
 
-  const paid = order?.status === "confirmed" || (q.success === "true" && q.pending !== "true");
+  const paid = order?.status === "confirmed" || (success && !pending);
   if (paid) {
     return (
       <section className="message-page confirm">
@@ -51,14 +52,14 @@ export default async function CompletePage({ searchParams }: { searchParams: Pro
         <p>
           {order?.first_name ? `Thanks, ${order.first_name}. ` : ""}
           {orderNumber ? <>Your order number is <strong>{orderNumber}</strong>. </> : null}
-          We received {formatMoney(order ? Number(order.total) : Number(q.amount_cents) / 100)} and will call or message you before the courier comes.
+          We received {formatMoney(order ? Number(order.total) : Number(q.amount))} and will call or message you before the courier comes.
         </p>
         <Link className="btn btn-primary" href="/">Keep shopping</Link>
       </section>
     );
   }
 
-  if (q.pending === "true") {
+  if (pending) {
     return (
       <section className="message-page">
         <h1>Your payment is processing</h1>

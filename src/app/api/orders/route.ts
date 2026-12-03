@@ -1,6 +1,6 @@
 import { validateCart } from "@/lib/cart";
 import { dbEnabled, paymentAbandon, paymentAttach, paymentsEnabled, placeOrder } from "@/lib/db";
-import { createIntention, paymobEnabled } from "@/lib/paymob";
+import { createSession, kashierEnabled } from "@/lib/kashier";
 import { GOVERNORATES, normaliseEgyptPhone } from "@/lib/config";
 import { getProduct } from "@/lib/products";
 
@@ -32,7 +32,7 @@ export async function POST(req: Request) {
   }
 
   const method = body.method === "card" ? "card" : "cod";
-  if (method === "card" && !(paymobEnabled() && paymentsEnabled())) {
+  if (method === "card" && !(kashierEnabled() && paymentsEnabled())) {
     return Response.json({ error: "Card payment isn't available right now. Choose cash on delivery, or try again later." }, { status: 503 });
   }
 
@@ -66,16 +66,15 @@ export async function POST(req: Request) {
     if (method === "cod") return Response.json({ order }, { status: 201 });
 
     try {
-      const pay = await createIntention({
+      const pay = await createSession({
         orderNumber: order.order_number,
-        totalEgp: Number(order.total), shippingEgp: Number(order.shipping), discountEgp: Number(order.discount),
-        lines: order.lines.map(l => ({ ...l, price: Number(l.price) })),
-        customer: { ...customer, email: customer.email! }
+        totalEgp: Number(order.total),
+        customer: { name: customer.name, email: customer.email! }
       });
-      await paymentAttach(order.order_number, pay.intentionId, pay.gatewayOrderId).catch(e => console.error("payment_attach failed", e));
+      await paymentAttach(order.order_number, pay.sessionId, null).catch(e => console.error("payment_attach failed", e));
       return Response.json({ order: { order_number: order.order_number, total: order.total }, checkoutUrl: pay.checkoutUrl }, { status: 201 });
     } catch (e) {
-      console.error("Paymob start failed", e instanceof Error ? e.message : e);
+      console.error("Kashier start failed", e instanceof Error ? e.message : e);
       await paymentAbandon(order.order_number).catch(() => {});
       return Response.json({ error: "We couldn't open the card payment page. Nothing was charged. Try again, or choose cash on delivery." }, { status: 502 });
     }

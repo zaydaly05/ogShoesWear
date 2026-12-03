@@ -2,7 +2,7 @@
 export const STORE = {
   name: "Osama Ghanem Shoeswear",
   shortName: "OG Shoeswear",
-  /** ISO currency code for prices. Paymob Egypt charges in EGP. */
+  /** ISO currency code for prices. Kashier charges in EGP. */
   currency: "egp",
   locale: "en-EG",
   country: "EG",

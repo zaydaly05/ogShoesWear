@@ -107,7 +107,8 @@ export const paymentRecord = (p: {
   success: boolean; pending: boolean; amountCents: number; currency: string;
 }) => rpc<PaymentResult>("payment_record", {
   p_order_number: p.orderNumber, p_gateway_order_id: p.gatewayOrderId, p_txn_id: p.txnId,
-  p_success: p.success, p_pending: p.pending, p_amount_cents: p.amountCents, p_currency: p.currency
+  p_success: p.success, p_pending: p.pending, p_amount_cents: p.amountCents, p_currency: p.currency,
+  p_provider: "kashier"
 });
 
 export interface OrderStatus { status: string; payment_method: string; total: number; first_name: string }
