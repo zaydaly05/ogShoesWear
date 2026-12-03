@@ -1,8 +1,13 @@
 import type { Metadata } from "next";
+import { getI18n } from "@/lib/i18n-server";
 import { SizeGuide } from "@/components/Sections";
 
-export const metadata: Metadata = { title: "Size guide", description: "Convert EU, UK and US shoe sizes and measure your foot at home.", alternates: { canonical: "/size-guide" } };
 
 export default function SizeGuidePage() {
   return <SizeGuide asPage />;
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.meta.sizeTitle, description: t.meta.sizeDescription, alternates: { canonical: "/size-guide" } };
 }

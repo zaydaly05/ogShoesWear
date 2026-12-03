@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: { default: "Admin", template: "%s | O
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   await requireAdmin();
   return (
-    <div className="admin">
+    <div className="admin" dir="ltr" lang="en">
       <nav className="admin-nav" aria-label="Admin">
         <ul>
           <li><Link href="/admin">Overview</Link></li>

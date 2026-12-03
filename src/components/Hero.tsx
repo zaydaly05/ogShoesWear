@@ -6,27 +6,27 @@ import ShoeArt from "./ShoeArt";
 import Swatch from "./Swatch";
 import { tint } from "@/lib/products";
 import { useCatalog } from "./CatalogProvider";
-import { formatMoney } from "@/lib/format";
+import { useI18n } from "./I18nProvider";
 
 export default function Hero() {
   const { products, get } = useCatalog();
   const hero = get("og-one-high") && !get("og-one-high")!.hidden ? get("og-one-high")! : products[0];
   const [ci, setCi] = useState(0);
+  const { t, money } = useI18n();
+  const h = t.hero;
   if (!hero) return null;
   const cw = hero.colorways[ci] ?? hero.colorways[0];
   return (
     <section className="hero" aria-labelledby="hero-title">
       <div className="hero-copy">
-        <h1 id="hero-title" className="sticker-type" data-text="Stay original.">Stay original.</h1>
-        <p className="hero-lede">Sneakers, runners and everyday shoes picked by Osama Ghanem. Order today and get your pair in 2 to 4 days, with free returns if the fit isn&apos;t right.</p>
+        <h1 id="hero-title" className="sticker-type" data-text={h.title}>{h.title}</h1>
+        <p className="hero-lede">{h.lede}</p>
         <div className="hero-ctas">
-          <Link className="btn btn-primary" href="/shop">Shop the collection</Link>
-          <Link className="btn btn-ghost" href="/size-guide">Find your size</Link>
+          <Link className="btn btn-primary" href="/shop">{h.shop}</Link>
+          <Link className="btn btn-ghost" href="/size-guide">{h.size}</Link>
         </div>
         <ul className="hero-facts">
-          <li><strong>Secure card payment</strong> powered by Kashier</li>
-          <li><strong>Cash on delivery</strong> available</li>
-          <li><strong>14 days</strong> to return</li>
+          {h.facts.map(([a, b]) => <li key={a}><strong>{a}</strong> {b}</li>)}
         </ul>
       </div>
       <div className="hero-stage">
@@ -37,13 +37,13 @@ export default function Hero() {
         <div className="stage-panel">
           <div className="stage-info">
             <p className="stage-name">{hero.name} <span>{cw.name}</span></p>
-            <p className="stage-price">{formatMoney(hero.price)}</p>
+            <p className="stage-price">{money(hero.price)}</p>
           </div>
-          <div className="swatches" role="group" aria-label="Pick a colourway">
+          <div className="swatches" role="group" aria-label={h.pick}>
             {hero.colorways.map((c, i) => <Swatch key={c.name} cw={c} selected={i === ci} onSelect={() => setCi(i)} />)}
           </div>
           <div className="stage-actions">
-            <Link className="btn btn-primary btn-small" href={`/shoes/${hero.id}?c=${ci}`}>Choose your size</Link>
+            <Link className="btn btn-primary btn-small" href={`/shoes/${hero.id}?c=${ci}`}>{h.choose}</Link>
           </div>
         </div>
       </div>

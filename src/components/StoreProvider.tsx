@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useCatalog } from "./CatalogProvider";
 import { useAuth } from "./AuthProvider";
+import { useI18n } from "./I18nProvider";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { STORE } from "@/lib/config";
 import { cartTotals, lineKey, type CartLine } from "@/lib/cart";
@@ -51,6 +52,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const { get: getProduct, all } = useCatalog();
   const { user } = useAuth();
+  const bag = useI18n().t.bag;
   const synced = useRef("");
 
   useEffect(() => {
@@ -106,8 +108,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       return [...prev, l];
     });
     setBump(b => b + 1);
-    showToast(`Added ${getProduct(l.id)?.name} to your bag`);
-  }, [showToast, getProduct]);
+    showToast(bag.added(getProduct(l.id)?.name ?? ""));
+  }, [showToast, getProduct, bag]);
 
   const setQty = useCallback((key: string, qty: number) => {
     setCart(prev => qty < 1
@@ -118,10 +120,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const removeLine = useCallback((key: string) => {
     setCart(prev => {
       const line = prev.find(x => lineKey(x) === key);
-      if (line) showToast(`Removed ${getProduct(line.id)?.name} from your bag`);
+      if (line) showToast(bag.removed(getProduct(line.id)?.name ?? ""));
       return prev.filter(x => lineKey(x) !== key);
     });
-  }, [showToast, getProduct]);
+  }, [showToast, getProduct, bag]);
 
   const clearCart = useCallback(() => setCart([]), []);
 
@@ -134,10 +136,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         void (on ? t.upsert({ user_id: user.id, product_id: uuid }, { onConflict: "user_id,product_id", ignoreDuplicates: true })
                  : t.delete().eq("user_id", user.id).eq("product_id", uuid));
       }
-      showToast(on ? `Saved ${getProduct(id)?.name}` : `Removed ${getProduct(id)?.name} from saved shoes`);
+      const name = getProduct(id)?.name ?? "";
+      showToast(on ? bag.wished(name) : bag.unwished(name));
       return on ? [...prev, id] : prev.filter(x => x !== id);
     });
-  }, [showToast, getProduct, user]);
+  }, [showToast, getProduct, user, bag]);
 
   const value = useMemo<StoreState>(() => ({
     cart, wish, ready, panel, toast, bump,

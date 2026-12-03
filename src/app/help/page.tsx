@@ -1,8 +1,13 @@
 import type { Metadata } from "next";
+import { getI18n } from "@/lib/i18n-server";
 import { Faq, Promises } from "@/components/Sections";
 
-export const metadata: Metadata = { title: "Help: delivery, returns and payment", description: "Delivery times, free 14-day returns, card and cash payment, and how to reach us.", alternates: { canonical: "/help" } };
 
 export default function HelpPage() {
   return <><Faq asPage /><Promises /></>;
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.meta.helpTitle, description: t.meta.helpDescription, alternates: { canonical: "/help" } };
 }

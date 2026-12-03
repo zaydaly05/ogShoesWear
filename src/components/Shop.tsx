@@ -1,10 +1,11 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { startTransition, useMemo, useState, ViewTransition } from "react";
 import ProductCard from "./ProductCard";
 import { CATEGORIES, type Product } from "@/lib/products";
 import { useCatalog } from "./CatalogProvider";
+import { useI18n } from "./I18nProvider";
 
 type Sort = "featured" | "price-asc" | "price-desc" | "name";
 const SORTERS: Record<Exclude<Sort, "featured">, (a: Product, b: Product) => number> = {
@@ -20,6 +21,8 @@ export default function Shop() {
   const style = CATEGORIES.some(c => c.id === params.get("style")) ? params.get("style")! : "all";
   const [gender, setGender] = useState("all");
   const [sort, setSort] = useState<Sort>("featured");
+  const { t, cat } = useI18n();
+  const s = t.shop;
 
   const setStyle = (s: string) => {
     router.replace(s === "all" ? "/shop" : `/shop?style=${s}`, { scroll: false });
@@ -36,43 +39,42 @@ export default function Shop() {
   return (
     <section className="shop" id="shop" aria-labelledby="shop-title">
       <div className="section-head">
-        <h1 id="shop-title">The collection</h1>
-        <p className="result-count" aria-live="polite">{list.length} {list.length === 1 ? "style" : "styles"}</p>
+        <h1 id="shop-title">{s.title}</h1>
+        <p className="result-count" aria-live="polite">{t.styles(list.length)}</p>
       </div>
       <div className="toolbar">
-        <div className="chips" role="group" aria-label="Filter by style">
+        <div className="chips" role="group" aria-label={s.filter}>
           {CATEGORIES.map(c => (
-            <button key={c.id} type="button" className="chip" aria-pressed={style === c.id} onClick={() => setStyle(c.id)}>{c.label}</button>
+            <button key={c.id} type="button" className="chip" aria-pressed={style === c.id} onClick={() => setStyle(c.id)}>{cat(c.id)}</button>
           ))}
         </div>
         <div className="selects">
           <label className="select">
-            <span className="visually-hidden">Who it&apos;s for</span>
-            <select value={gender} onChange={e => setGender(e.target.value)}>
-              <option value="all">Everyone</option>
-              <option value="men">Men</option>
-              <option value="women">Women</option>
-              <option value="unisex">Unisex</option>
-              <option value="kids">Kids</option>
+            <span className="visually-hidden">{s.who}</span>
+            <select value={gender} onChange={e => { const v = e.target.value; startTransition(() => setGender(v)); }}>
+              {["all", "men", "women", "unisex", "kids"].map(g => <option key={g} value={g}>{t.gender[g]}</option>)}
             </select>
           </label>
           <label className="select">
-            <span className="visually-hidden">Sort</span>
-            <select value={sort} onChange={e => setSort(e.target.value as Sort)}>
-              <option value="featured">Featured</option>
-              <option value="price-asc">Price: low to high</option>
-              <option value="price-desc">Price: high to low</option>
-              <option value="name">Name</option>
+            <span className="visually-hidden">{s.sort}</span>
+            <select value={sort} onChange={e => { const v = e.target.value as Sort; startTransition(() => setSort(v)); }}>
+              {Object.entries(s.sorts).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
             </select>
           </label>
         </div>
       </div>
       {list.length > 0 ? (
-        <ul className="product-grid">{list.map(p => <ProductCard key={p.id} p={p} />)}</ul>
+        <ul className="product-grid">
+          {list.map(p => (
+            <ViewTransition key={p.id} enter="card-in" exit="card-out" update={{ lang: "none", default: "card-move" }} default="none">
+              <ProductCard p={p} />
+            </ViewTransition>
+          ))}
+        </ul>
       ) : (
         <div className="empty-state">
-          <p>No shoes match these filters.</p>
-          <button className="btn btn-ghost btn-small" onClick={() => { setGender("all"); setStyle("all"); }}>Clear filters</button>
+          <p>{s.empty}</p>
+          <button className="btn btn-ghost btn-small" onClick={() => { startTransition(() => setGender("all")); setStyle("all"); }}>{s.clear}</button>
         </div>
       )}
     </section>

@@ -7,20 +7,12 @@ import { Totals } from "./Panels";
 import { useStore } from "./StoreProvider";
 import { useCatalog } from "./CatalogProvider";
 import { useAuth } from "./AuthProvider";
+import { useI18n } from "./I18nProvider";
 import { supabaseBrowser } from "@/lib/supabase/browser";
-import { formatMoney } from "@/lib/format";
 import { lineKey } from "@/lib/cart";
 import { GOVERNORATES, STORE, normaliseEgyptPhone } from "@/lib/config";
 
 type Method = "card" | "cod";
-const FIELD_MSG: Record<string, string> = {
-  name: "Enter your full name.",
-  phone: "Enter an Egyptian mobile number, for example 010 1234 5678.",
-  governorate: "Choose your governorate.",
-  email: "Enter a valid email address.",
-  city: "Enter your city.",
-  address: "Enter your street, building and floor."
-};
 
 interface CodOrder { id: string; name: string; phone: string; total: number; whatsapp?: string }
 
@@ -28,6 +20,9 @@ export default function CheckoutClient() {
   const { cart, totals, ready, clearCart } = useStore();
   const { get: getProduct } = useCatalog();
   const { user } = useAuth();
+  const { t, money: formatMoney, gov } = useI18n();
+  const c = t.checkout;
+  const FIELD_MSG = c.fields;
   const formRef = useRef<HTMLFormElement>(null);
   const [saveDetails, setSaveDetails] = useState(true);
   const unavailable = cart.filter(l => getProduct(l.id)?.hidden).map(l => getProduct(l.id)!.name);
@@ -76,13 +71,13 @@ export default function CheckoutClient() {
     return (
       <section className="message-page confirm">
         {p && <div className="confirm-shoe" aria-hidden="true"><ShoeArt product={p} ci={doneShoe.ci} sticker /></div>}
-        <h1 className="sticker-type" data-text="Order placed.">Order placed.</h1>
-        <p>Thanks, {done.name}. Your order number is <strong>{done.id}</strong>.</p>
-        <p>We&apos;ll call or message {done.phone} to confirm before it ships. Pay the courier {formatMoney(done.total)} in cash when it arrives.</p>
+        <h1 className="sticker-type" data-text={c.placed}>{c.placed}</h1>
+        <p>{c.thanks(done.name)} {c.number} <strong dir="ltr">{done.id}</strong>.</p>
+        <p>{c.callYou(done.phone, formatMoney(done.total))}</p>
         <div className="confirm-actions">
-          {done.whatsapp && <a className="btn btn-ghost" href={done.whatsapp} target="_blank" rel="noopener noreferrer">Send order on WhatsApp</a>}
-          {user && <Link className="btn btn-ghost" href={`/account/orders/${done.id}`}>Track this order</Link>}
-          <Link className="btn btn-primary" href="/shop">Keep shopping</Link>
+          {done.whatsapp && <a className="btn btn-ghost" href={done.whatsapp} target="_blank" rel="noopener noreferrer">{c.whatsapp}</a>}
+          {user && <Link className="btn btn-ghost" href={`/account/orders/${done.id}`}>{c.track}</Link>}
+          <Link className="btn btn-primary" href="/shop">{c.keepShopping}</Link>
         </div>
       </section>
     );
@@ -91,9 +86,9 @@ export default function CheckoutClient() {
   if (ready && cart.length === 0) {
     return (
       <section className="message-page">
-        <h1>Your bag is empty</h1>
-        <p>Add a pair to your bag to check out.</p>
-        <Link className="btn btn-primary" href="/shop">Browse shoes</Link>
+        <h1>{c.emptyTitle}</h1>
+        <p>{c.emptyBody}</p>
+        <Link className="btn btn-primary" href="/shop">{t.bag.browse}</Link>
       </section>
     );
   }
@@ -117,7 +112,7 @@ export default function CheckoutClient() {
     const form = e.currentTarget;
     if (busy || !validate(form)) return;
     if (unavailable.length) {
-      setError(`${unavailable.join(", ")} ${unavailable.length === 1 ? "is" : "are"} no longer available. Remove ${unavailable.length === 1 ? "it" : "them"} from your bag to check out.`);
+      setError(c.goneError(unavailable));
       return;
     }
     const d = Object.fromEntries(new FormData(form)) as Record<string, string>;
@@ -138,9 +133,14 @@ export default function CheckoutClient() {
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.order) await rememberDetails(d).catch(() => {});
+      if (res.status === 401 && data.signIn) {
+        // Session ended while on this page: sign in again, then come straight back.
+        window.location.assign("/login?next=%2Fcheckout");
+        return;
+      }
       if (!res.ok || !data.order) {
         if (data.field) setErrors(x => ({ ...x, [data.field]: data.error }));
-        throw new Error(data.error || "We couldn't place your order. Try again in a moment.");
+        throw new Error(data.error || c.failed);
       }
       if (data.checkoutUrl) {
         // Card: go to Kashier's secure page. The bag is cleared once the payment is confirmed.
@@ -151,12 +151,12 @@ export default function CheckoutClient() {
       let whatsapp: string | undefined;
       if (STORE.whatsapp) {
         const text = [
-          `Order ${id} (cash on delivery)`,
+          c.waOrder(id),
           ...cart.map(l => {
             const p = getProduct(l.id);
             return p ? `${l.qty} x ${p.name} (${(p.colorways[l.ci] ?? p.colorways[0]).name}, EU ${l.size})` : "";
           }),
-          `Total: ${formatMoney(data.order.total)}`
+          c.waTotal(formatMoney(data.order.total))
         ].join("\n");
         whatsapp = `https://wa.me/${STORE.whatsapp}?text=${encodeURIComponent(text)}`;
       }
@@ -165,7 +165,7 @@ export default function CheckoutClient() {
       clearCart();
       window.scrollTo({ top: 0 });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "We couldn't place your order. Try again in a moment.");
+      setError(err instanceof Error ? err.message : c.failed);
     } finally {
       setBusy(false);
     }
@@ -173,7 +173,7 @@ export default function CheckoutClient() {
 
   const field = (name: string, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}, optional = false) => (
     <div className={`field${errors[name] ? " invalid" : ""}`}>
-      <label htmlFor={`co-${name}`}>{label}{optional && <span className="optional"> (optional)</span>}</label>
+      <label htmlFor={`co-${name}`}>{label}{optional && <span className="optional"> {c.optional}</span>}</label>
       <input id={`co-${name}`} name={name} required={!optional} aria-invalid={!!errors[name]} aria-describedby={errors[name] ? `err-${name}` : undefined}
         onChange={e => { if (errors[name] && e.currentTarget.checkValidity() && e.currentTarget.value.trim() && (name !== "phone" || normaliseEgyptPhone(e.currentTarget.value))) setErrors(x => ({ ...x, [name]: "" })); }}
         {...props} />
@@ -183,76 +183,75 @@ export default function CheckoutClient() {
 
   return (
     <div className="checkout-page">
-      <h1>Check out</h1>
+      <h1>{c.title}</h1>
       <div className="co-layout">
         <div className="co-main">
           <fieldset className="co-methods">
-            <legend>How would you like to pay?</legend>
+            <legend>{c.pay}</legend>
             <label className="radio-card">
               <input type="radio" name="method" checked={method === "cod"} onChange={() => setMethod("cod")} />
-              <span><strong>Cash on delivery</strong>Pay the courier in cash when your shoes arrive.</span>
+              <span><strong>{c.cod}</strong>{c.codText}</span>
             </label>
             <label className="radio-card">
               <input type="radio" name="method" checked={method === "card"} onChange={() => setMethod("card")} />
-              <span><strong>Pay now by card or wallet</strong>Visa, Mastercard, Meeza or mobile wallet, on Kashier&apos;s secure page.</span>
+              <span><strong>{c.card}</strong>{c.cardText}</span>
             </label>
           </fieldset>
 
             <form className="co-form" noValidate onSubmit={placeOrder} ref={formRef}>
               <fieldset>
-                <legend>Contact</legend>
-                {field("name", "Full name", { autoComplete: "name", minLength: 2 })}
+                <legend>{c.contact}</legend>
+                {field("name", c.name, { autoComplete: "name", minLength: 2 })}
                 <div className="field-row">
-                  {field("phone", "Mobile number", { type: "tel", autoComplete: "tel", inputMode: "tel", placeholder: "010 1234 5678" })}
-                  {field("email", "Email", { type: "email", autoComplete: "email" }, method !== "card")}
+                  {field("phone", c.phone, { type: "tel", autoComplete: "tel", inputMode: "tel", placeholder: "010 1234 5678", dir: "ltr" })}
+                  {field("email", c.email, { type: "email", autoComplete: "email", dir: "ltr" }, method !== "card")}
                 </div>
               </fieldset>
               <fieldset>
-                <legend>Delivery address</legend>
+                <legend>{c.address}</legend>
                 <div className={`field${errors.governorate ? " invalid" : ""}`}>
-                  <label htmlFor="co-governorate">Governorate</label>
+                  <label htmlFor="co-governorate">{c.governorate}</label>
                   <select id="co-governorate" name="governorate" required defaultValue="" autoComplete="address-level1"
                     aria-invalid={!!errors.governorate} aria-describedby={errors.governorate ? "err-governorate" : undefined}
                     onChange={() => errors.governorate && setErrors(x => ({ ...x, governorate: "" }))}>
-                    <option value="" disabled>Choose a governorate</option>
-                    {GOVERNORATES.map(g => <option key={g} value={g}>{g}</option>)}
+                    <option value="" disabled>{c.chooseGov}</option>
+                    {GOVERNORATES.map(g => <option key={g} value={g}>{gov(g)}</option>)}
                   </select>
                   {errors.governorate && <p className="field-error" id="err-governorate">{errors.governorate}</p>}
                 </div>
                 <div className="field-row">
-                  {field("city", "City or district", { autoComplete: "address-level2", minLength: 2 })}
-                  {field("area", "Area", { autoComplete: "address-level3" }, true)}
+                  {field("city", c.city, { autoComplete: "address-level2", minLength: 2 })}
+                  {field("area", c.area, { autoComplete: "address-level3" }, true)}
                 </div>
-                {field("address", "Street, building and floor", { autoComplete: "street-address", minLength: 4 })}
+                {field("address", c.street, { autoComplete: "street-address", minLength: 4 })}
                 <div className="field">
-                  <label htmlFor="co-notes">Notes for the courier <span className="optional">(optional)</span></label>
+                  <label htmlFor="co-notes">{c.notes} <span className="optional">{c.optional}</span></label>
                   <textarea id="co-notes" name="notes" rows={2} />
                 </div>
               </fieldset>
               {user ? (
                 <label className="check-row">
                   <input type="checkbox" checked={saveDetails} onChange={e => setSaveDetails(e.target.checked)} />
-                  <span>Save these details to my account for next time</span>
+                  <span>{c.save}</span>
                 </label>
-              ) : (
-                <p className="fine-print"><Link href="/login?next=/checkout">Sign in with Google</Link> to fill this in for you next time and track your order. Optional.</p>
-              )}
+              ) : null}
+              {user?.email && <p className="fine-print">{c.signedInAs(user.email)}</p>}
               <button className="btn btn-primary btn-block" type="submit" disabled={!ready || busy}>
-                {busy ? (method === "card" ? "Opening secure payment…" : "Placing your order…")
-                  : method === "card" ? `Continue to pay ${formatMoney(totals.total)}` : `Place order, pay ${formatMoney(totals.total)} on delivery`}
+                {busy ? (method === "card" ? c.busyCard : c.busyCod)
+                  : method === "card" ? c.submitCard(formatMoney(totals.total)) : c.submitCod(formatMoney(totals.total))}
               </button>
               {error && <p className="form-error" role="alert">{error}</p>}
               {method === "card" && (
                 <p className="secure-note">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>
-                  You&apos;ll pay on Kashier&apos;s secure page, then come straight back here. We never see or store your card number.
+                  {c.secure}
                 </p>
               )}
             </form>
         </div>
 
-        <aside className="co-summary" aria-label="Order summary">
-          <h2>Order summary</h2>
+        <aside className="co-summary" aria-label={c.summary}>
+          <h2>{c.summary}</h2>
           <ul className="co-lines">
             {cart.map(l => {
               const p = getProduct(l.id);
@@ -260,7 +259,7 @@ export default function CheckoutClient() {
               return (
                 <li key={lineKey(l)}>
                   <div className="line-visual"><ShoeArt product={p} ci={l.ci} /></div>
-                  <div><strong>{p.name}</strong>{(p.colorways[l.ci] ?? p.colorways[0]).name}, EU {l.size}, qty {l.qty}{p.hidden && <><br /><span className="line-warn">No longer available</span></>}</div>
+                  <div><strong>{p.name}</strong>{c.line((p.colorways[l.ci] ?? p.colorways[0]).name, l.size, l.qty)}{p.hidden && <><br /><span className="line-warn">{c.gone}</span></>}</div>
                   <span>{formatMoney(p.price * l.qty)}</span>
                 </li>
               );

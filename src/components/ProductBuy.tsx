@@ -1,13 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, ViewTransition } from "react";
 import ShoeArt from "./ShoeArt";
 import Swatch from "./Swatch";
 import Qty from "./Qty";
 import { HeartIcon } from "./Icons";
 import { useStore } from "./StoreProvider";
 import { sizesFor, tint, type Product } from "@/lib/products";
+import { useI18n } from "./I18nProvider";
 
 type Stock = Record<number, Record<number, number>> | null;
 
@@ -21,6 +22,8 @@ export default function ProductBuy({ p, children }: { p: Product; children: Reac
   const sizesRef = useRef<HTMLDivElement>(null);
   const { addToCart, wish, toggleWish, openPanel } = useStore();
   const router = useRouter();
+  const { t } = useI18n();
+  const d = t.product;
   const cw = p.colorways[ci];
   const wished = wish.includes(p.id);
   const left = (s: number) => (stock ? stock[ci]?.[s] ?? 0 : null);
@@ -51,14 +54,14 @@ export default function ProductBuy({ p, children }: { p: Product; children: Reac
   const add = () => {
     if (colourSoldOut) return;
     if (!size) {
-      setError("Choose a size to add this pair to your bag.");
+      setError(d.chooseSize);
       setShake(s => s + 1);
       sizesRef.current?.querySelector("button")?.focus();
       return;
     }
     const max = left(size);
     if (max !== null && qty > max) {
-      setError(`Only ${max} ${max === 1 ? "pair" : "pairs"} left in EU ${size}. Lower the quantity to add it.`);
+      setError(d.tooMany(max, size));
       return;
     }
     addToCart({ id: p.id, ci, size, qty });
@@ -68,40 +71,42 @@ export default function ProductBuy({ p, children }: { p: Product; children: Reac
   return (
     <div className="pd-layout">
       <div className="pd-visual" style={{ "--tint": tint(cw.colors[0]) } as React.CSSProperties}>
-        <div className="swap" key={ci}><ShoeArt product={p} ci={ci} sticker label={`${p.name} in ${cw.name}`} priority /></div>
+        <ViewTransition name={`shoe-${p.id}`} share="morph" default="none">
+          <div className="swap" key={ci}><ShoeArt product={p} ci={ci} sticker label={d.pictured(p.name, cw.name)} priority /></div>
+        </ViewTransition>
       </div>
       <div className="pd-body">
         {children}
         <fieldset className="pd-group">
-          <legend>Colour: <span>{cw.name}</span></legend>
+          <legend>{d.colour} <span>{cw.name}</span></legend>
           <div className="swatches">
             {p.colorways.map((c, i) => <Swatch key={c.name} cw={c} selected={i === ci} onSelect={() => pickColour(i)} />)}
           </div>
         </fieldset>
         <fieldset className="pd-group">
-          <legend>Size (EU)<a href="/size-guide" className="pd-sizeguide">Size guide</a></legend>
+          <legend>{d.size}<a href="/size-guide" className="pd-sizeguide">{d.sizeGuide}</a></legend>
           <div className={`size-grid${shake ? " shake" : ""}`} key={shake} ref={sizesRef}>
             {sizesFor(p).map(s => {
               const out = left(s) === 0;
               return (
                 <button key={s} type="button" className="size-btn" aria-pressed={size === s} disabled={out}
-                  aria-label={out ? `EU ${s}, sold out` : `EU ${s}`} title={out ? "Sold out" : undefined}
+                  aria-label={out ? d.soldOutSize(s) : d.eu(s)} title={out ? d.soldOut : undefined}
                   onClick={() => { setSize(s); setError(""); }}>{s}</button>
               );
             })}
           </div>
           <p className={`pd-stock${size !== null && (left(size) ?? 99) <= 3 ? " low" : ""}`} aria-live="polite">
-            {colourSoldOut ? `${cw.name} is sold out in every size. Try another colour.`
-              : size !== null && left(size) !== null && left(size)! <= 3 ? `Only ${left(size)} left in EU ${size}.`
-              : size !== null && left(size) !== null ? `In stock in EU ${size}.` : ""}
+            {colourSoldOut ? d.colourSoldOut(cw.name)
+              : size !== null && left(size) !== null && left(size)! <= 3 ? d.fewLeft(left(size)!, size)
+              : size !== null && left(size) !== null ? d.inStock(size) : ""}
           </p>
           <p className="pd-error" aria-live="assertive">{error}</p>
         </fieldset>
         <div className="pd-buy">
           <Qty value={qty} onChange={setQty} label={p.name} />
-          <button className="btn btn-primary pd-add" onClick={add} disabled={colourSoldOut}>{colourSoldOut ? "Sold out" : "Add to bag"}</button>
+          <button className="btn btn-primary pd-add" onClick={add} disabled={colourSoldOut}>{colourSoldOut ? d.soldOut : d.add}</button>
           <button className="icon-btn pd-wish" aria-pressed={wished} onClick={() => toggleWish(p.id)}
-            aria-label={`${wished ? "Remove" : "Save"} ${p.name} ${wished ? "from" : "to"} saved shoes`}>
+            aria-label={wished ? t.card.unsave(p.name) : t.card.save(p.name)}>
             <HeartIcon />
           </button>
         </div>

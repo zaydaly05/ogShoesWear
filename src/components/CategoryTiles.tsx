@@ -1,6 +1,7 @@
 import Link from "next/link";
 import ShoeArt from "./ShoeArt";
-import { categoryLabel, type Category, type Product } from "@/lib/products";
+import type { Category, Product } from "@/lib/products";
+import { getI18n } from "@/lib/i18n-server";
 
 const TILES: [Category, string][] = [
   ["lifestyle", "#FFF6E0"],
@@ -12,23 +13,24 @@ const TILES: [Category, string][] = [
 /** Preferred cover shoe per style; falls back to the first shoe in that style. */
 const COVER: Record<string, string> = { lifestyle: "og-street-low", running: "og-runner-x", basketball: "og-court-pro", kids: "og-mini-high" };
 
-export default function CategoryTiles({ products }: { products: Product[] }) {
-  const tiles = TILES.map(([cat, bg]) => {
-    const list = products.filter(p => p.category === cat);
-    return { cat, bg, count: list.length, cover: list.find(p => p.id === COVER[cat]) ?? list[0] };
-  }).filter(t => t.count > 0);
+export default async function CategoryTiles({ products }: { products: Product[] }) {
+  const { t, cat } = await getI18n();
+  const tiles = TILES.map(([c, bg]) => {
+    const list = products.filter(p => p.category === c);
+    return { cat: c, bg, count: list.length, cover: list.find(p => p.id === COVER[c]) ?? list[0] };
+  }).filter(x => x.count > 0);
   if (!tiles.length) return null;
   return (
     <section className="categories" aria-labelledby="cat-title">
-      <div className="section-head"><h2 id="cat-title">Shop by style</h2></div>
+      <div className="section-head"><h2 id="cat-title">{t.home.byStyle}</h2></div>
       <div className="cat-grid">
-        {tiles.map(t => (
-          <Link key={t.cat} className="cat-tile" href={`/shop?style=${t.cat}`} style={{ "--tile": t.bg } as React.CSSProperties}>
+        {tiles.map(tile => (
+          <Link key={tile.cat} className="cat-tile" href={`/shop?style=${tile.cat}`} style={{ "--tile": tile.bg } as React.CSSProperties}>
             <div>
-              <h3>{categoryLabel(t.cat)}</h3>
-              <p>{t.count} {t.count === 1 ? "style" : "styles"}</p>
+              <h3>{cat(tile.cat)}</h3>
+              <p>{t.styles(tile.count)}</p>
             </div>
-            {t.cover && <ShoeArt product={t.cover} />}
+            {tile.cover && <ShoeArt product={tile.cover} />}
           </Link>
         ))}
       </div>

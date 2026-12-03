@@ -45,7 +45,7 @@ Until these are set, the card option says it isn't available and cash on deliver
 
 ## Sign-in, customer accounts and the admin dashboard
 
-Customers sign in with Google (optional; guest checkout still works). Signed-in customers get **My account** (`/account`): their orders with a progress timeline, saved shoes on every device, and saved delivery details for checkout. The owner gets the **admin dashboard** (`/admin`): orders (confirm, pack, ship, deliver, undo one step, cancel, mark returned, mark cash received, private notes) and products (add, edit, hide, photos, prices and stock).
+Customers must sign in with Google before they can check out (the checkout page, the order API and the database's `place_order` all refuse signed-out shoppers). Signed-in customers get **My account** (`/account`): their orders with a progress timeline, saved shoes on every device, and saved delivery details for checkout. The owner gets the **admin dashboard** (`/admin`): orders (confirm, pack, ship, deliver, undo one step, cancel, mark returned, mark cash received, private notes) and products (add, edit, hide, photos, prices and stock).
 
 ### 1. Turn on Google sign-in (one time)
 
@@ -74,6 +74,15 @@ Reload the site: an **Admin** button appears in the header. Nobody can give them
 On the product page in the admin, type the **pairs on your shelf** for each colour and size. The grid also shows **in orders** (ordered but not shipped yet) and **available** (what customers can still buy). Marking an order shipped takes its pairs off the shelf; undoing that, or marking it returned, puts them back. Sizes at or below the low-stock level (2 by default) are listed on the admin overview.
 
 Saving a product updates the shop within seconds. Hidden shoes leave the shop and checkout but keep their page, which says they're no longer available. A shoe's web address locks once it has been on sale so old links keep working.
+
+## Languages, themes and motion
+
+- **English and Arabic.** The `العربية` / `English` button in the header switches language; the choice is saved in the `og-lang` cookie. First-time visitors get Arabic if their browser asks for it, otherwise English. Arabic pages are right to left and use the Alexandria font.
+  - All customer-facing words live in `src/lib/i18n.ts` (one `en` block, one `ar` block). Edit text there.
+  - Shoe names, descriptions, details and colour names in Arabic are edited in the admin (**Arabic text** section of each shoe, and **In Arabic** next to each colour). Empty Arabic fields fall back to the English.
+  - The admin dashboard stays in English, left to right. Google indexes the English pages.
+- **Light and dark.** The sun/moon button switches theme (saved in `og-theme`); with no choice the site follows the phone or computer setting. Colours are tokens at the top of `src/app/globals.css`; the dark set sits right below the light one.
+- **Motion.** Pages fade and rise in, a shoe card grows into its product page, shop cards glide when you filter or sort, drawers and dialogs slide in and out, FAQ answers slide open, and the theme spreads out in a circle from the button. All of it switches off for visitors who ask their device for reduced motion.
 
 ## Run locally
 

@@ -3,10 +3,13 @@ import Link from "next/link";
 import ClearCart from "@/components/ClearCart";
 import { orderStatus, paymentAbandon, paymentRecord, paymentsEnabled } from "@/lib/db";
 import { outcome, toCents, verifyRedirect } from "@/lib/kashier";
-import { formatMoney } from "@/lib/format";
 import { STORE } from "@/lib/config";
+import { getI18n } from "@/lib/i18n-server";
 
-export const metadata: Metadata = { title: "Payment", robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.meta.payment, robots: { index: false } };
+}
 export const dynamic = "force-dynamic";
 
 type Q = Record<string, string | undefined>;
@@ -14,6 +17,8 @@ const REF = /^OG-\d{6}-[0-9A-F]{5}$/;
 
 export default async function CompletePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const raw = await searchParams;
+  const { t, money: formatMoney } = await getI18n();
+  const c = t.complete;
   const q: Q = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]));
   const signed = verifyRedirect(q);
   const { success, pending } = outcome(q.paymentStatus);
@@ -36,9 +41,9 @@ export default async function CompletePage({ searchParams }: { searchParams: Pro
   if (!signed) {
     return (
       <section className="message-page">
-        <h1>We couldn&apos;t confirm this payment</h1>
-        <p>If money left your account, don&apos;t pay again. Contact us at <a href={`mailto:${STORE.email}`}>{STORE.email}</a> and we&apos;ll check it for you.</p>
-        <Link className="btn btn-primary" href="/checkout">Back to checkout</Link>
+        <h1>{c.unconfirmedTitle}</h1>
+        <p>{c.unconfirmedBody} <a href={`mailto:${STORE.email}`} dir="ltr">{STORE.email}</a></p>
+        <Link className="btn btn-primary" href="/checkout">{c.back}</Link>
       </section>
     );
   }
@@ -48,13 +53,16 @@ export default async function CompletePage({ searchParams }: { searchParams: Pro
     return (
       <section className="message-page confirm">
         <ClearCart />
-        <h1 className="sticker-type" data-text="Paid. Thank you.">Paid. Thank you.</h1>
+        <h1 className="sticker-type" data-text={c.paid}>{c.paid}</h1>
         <p>
-          {order?.first_name ? `Thanks, ${order.first_name}. ` : ""}
-          {orderNumber ? <>Your order number is <strong>{orderNumber}</strong>. </> : null}
-          We received {formatMoney(order ? Number(order.total) : Number(q.amount))} and will call or message you before the courier comes.
+          {order?.first_name ? `${c.thanks(order.first_name)} ` : ""}
+          {orderNumber ? <>{c.number} <strong dir="ltr">{orderNumber}</strong>. </> : null}
+          {c.received(formatMoney(order ? Number(order.total) : Number(q.amount)))}
         </p>
-        <Link className="btn btn-primary" href="/">Keep shopping</Link>
+        <div className="confirm-actions">
+          {orderNumber && <Link className="btn btn-ghost" href={`/account/orders/${orderNumber}`}>{c.track}</Link>}
+          <Link className="btn btn-primary" href="/shop">{c.keepShopping}</Link>
+        </div>
       </section>
     );
   }
@@ -62,9 +70,9 @@ export default async function CompletePage({ searchParams }: { searchParams: Pro
   if (pending) {
     return (
       <section className="message-page">
-        <h1>Your payment is processing</h1>
-        <p>Some payment methods take a few minutes to confirm. {orderNumber && <>Your order number is <strong>{orderNumber}</strong>. </>}We&apos;ll call or message you once it&apos;s through. You don&apos;t need to pay again.</p>
-        <Link className="btn btn-primary" href="/">Back to the shop</Link>
+        <h1>{c.processingTitle}</h1>
+        <p>{orderNumber && <>{c.number} <strong dir="ltr">{orderNumber}</strong>. </>}{c.processing}</p>
+        <Link className="btn btn-primary" href="/shop">{c.backShop}</Link>
       </section>
     );
   }
@@ -74,9 +82,9 @@ export default async function CompletePage({ searchParams }: { searchParams: Pro
 
   return (
     <section className="message-page">
-      <h1>The payment didn&apos;t go through</h1>
-      <p>Nothing was charged and your bag is still saved. Try another card or wallet, or choose cash on delivery.</p>
-      <Link className="btn btn-primary" href="/checkout">Back to checkout</Link>
+      <h1>{c.failedTitle}</h1>
+      <p>{c.failed}</p>
+      <Link className="btn btn-primary" href="/checkout">{c.back}</Link>
     </section>
   );
 }

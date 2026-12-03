@@ -22,6 +22,8 @@ export interface EditorColorway {
   id?: string;
   key: string;
   name: string;
+  /** Arabic colour name ("" = show the English one) */
+  nameAr: string;
   palette: Record<PaletteKey, string>;
   images: { url: string; alt: string }[];
   /** EU size -> pairs on the shelf ("" = keep as is / 0 for new) */
@@ -43,6 +45,10 @@ export interface EditorProduct {
   badge: string;
   description: string;
   features: string;
+  /** Arabic text for the shop's Arabic version ("" = show the English) */
+  nameAr: string;
+  descriptionAr: string;
+  featuresAr: string;
   sizes: number[];
   status: "active" | "archived" | "draft";
   lowStock: number;
@@ -118,9 +124,11 @@ export default function ProductEditor({ initial }: { initial: EditorProduct }) {
       price: Number(p.price), compareAt: p.compareAt === "" ? null : Number(p.compareAt),
       badge: p.badge || null, description: p.description,
       features: p.features.split("\n").map(f => f.trim()).filter(Boolean),
+      nameAr: p.nameAr.trim(), descriptionAr: p.descriptionAr.trim(),
+      featuresAr: p.featuresAr.split("\n").map(f => f.trim()).filter(Boolean),
       sizes: p.sizes, status: p.status, lowStock: p.lowStock,
       colorways: p.colorways.map(c => ({
-        id: c.id ?? null, name: c.name.trim(), palette: c.palette, images: c.images,
+        id: c.id ?? null, name: c.name.trim(), nameAr: c.nameAr.trim(), palette: c.palette, images: c.images,
         stock: Object.fromEntries(p.sizes.map(s => [sizeKey(s), c.stock[sizeKey(s)] === "" || c.stock[sizeKey(s)] === undefined ? (c.id ? null : 0) : c.stock[sizeKey(s)]]))
       }))
     };
@@ -196,6 +204,21 @@ export default function ProductEditor({ initial }: { initial: EditorProduct }) {
           <label htmlFor="pe-feat">Details <span className="optional">(one per line)</span></label>
           <textarea id="pe-feat" rows={4} value={p.features} onChange={e => set("features", e.target.value)} />
         </div>
+        <details className="ar-fields" open={!!(p.nameAr || p.descriptionAr || p.featuresAr)}>
+          <summary>Arabic text <span className="optional">(shown when customers switch the shop to Arabic; leave empty to show the English)</span></summary>
+          <div className="field">
+            <label htmlFor="pe-name-ar">Name in Arabic <span className="optional">(optional)</span></label>
+            <input id="pe-name-ar" dir="rtl" lang="ar" maxLength={80} value={p.nameAr} onChange={e => set("nameAr", e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="pe-desc-ar">Description in Arabic</label>
+            <textarea id="pe-desc-ar" dir="rtl" lang="ar" rows={3} maxLength={2000} value={p.descriptionAr} onChange={e => set("descriptionAr", e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="pe-feat-ar">Details in Arabic <span className="optional">(one per line)</span></label>
+            <textarea id="pe-feat-ar" dir="rtl" lang="ar" rows={4} value={p.featuresAr} onChange={e => set("featuresAr", e.target.value)} />
+          </div>
+        </details>
         <fieldset className="field">
           <legend>Status</legend>
           <div className="radio-chips">
@@ -224,6 +247,10 @@ export default function ProductEditor({ initial }: { initial: EditorProduct }) {
             <div className="field">
               <label htmlFor={`cw-name-${c.key}`}>Colour name</label>
               <input id={`cw-name-${c.key}`} value={c.name} maxLength={40} onChange={e => setCw(i, { name: e.target.value })} />
+            </div>
+            <div className="field">
+              <label htmlFor={`cw-name-ar-${c.key}`}>In Arabic <span className="optional">(optional)</span></label>
+              <input id={`cw-name-ar-${c.key}`} dir="rtl" lang="ar" value={c.nameAr} maxLength={40} onChange={e => setCw(i, { nameAr: e.target.value })} />
             </div>
             <div className="action-row">
               <button type="button" className="btn btn-ghost btn-small" onClick={() => moveCw(i, -1)} disabled={i === 0} aria-label={`Move ${c.name || "colour"} up`}>Up</button>
@@ -296,7 +323,7 @@ export default function ProductEditor({ initial }: { initial: EditorProduct }) {
       ))}
 
       <div className="action-row">
-        <button type="button" className="btn btn-ghost" onClick={() => setP(x => ({ ...x, colorways: [...x.colorways, { key: newKey(), name: "", palette: { ...(x.colorways.at(-1)?.palette ?? BRAND) }, images: [], stock: {}, reserved: {} }] }))}>Add a colour</button>
+        <button type="button" className="btn btn-ghost" onClick={() => setP(x => ({ ...x, colorways: [...x.colorways, { key: newKey(), name: "", nameAr: "", palette: { ...(x.colorways.at(-1)?.palette ?? BRAND) }, images: [], stock: {}, reserved: {} }] }))}>Add a colour</button>
         <label className="inline-field">Low-stock alert at
           <input type="number" min={0} max={50} value={p.lowStock} onChange={e => set("lowStock", Math.max(0, Math.min(50, Number(e.target.value) || 0)))} /> pairs
         </label>

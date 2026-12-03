@@ -3,16 +3,21 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
-import { formatMoney } from "@/lib/format";
-import { ORDER_NUMBER, STATUS_HELP, formatDateTime, statusLabel } from "@/lib/orders";
+import { ORDER_NUMBER } from "@/lib/orders";
+import { getI18n } from "@/lib/i18n-server";
 
-export const metadata: Metadata = { title: "Your order", robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.meta.order, robots: { index: false } };
+}
 
 const STEPS = ["pending", "confirmed", "packed", "shipped", "delivered"];
 
 export default async function OrderPage({ params }: { params: Promise<{ number: string }> }) {
   const { number } = await params;
   const user = await requireUser(`/account/orders/${number}`);
+  const { t, money: formatMoney, dateTime: formatDateTime, status: statusLabel, gov, sep } = await getI18n();
+  const op = t.orderPage;
   if (!ORDER_NUMBER.test(number)) notFound();
   const supabase = await createClient();
   // Row level security only returns the shopper's own orders; the user_id filter says so explicitly.
@@ -32,23 +37,23 @@ export default async function OrderPage({ params }: { params: Promise<{ number: 
 
   return (
     <div className="page account-page">
-      <nav className="crumbs" aria-label="Breadcrumb">
-        <ol><li><Link href="/account">My account</Link></li><li aria-current="page">{o.order_number}</li></ol>
+      <nav className="crumbs" aria-label={t.product.breadcrumb}>
+        <ol><li><Link href="/account">{t.meta.account}</Link></li><li aria-current="page" dir="ltr">{o.order_number}</li></ol>
       </nav>
       <header className="page-head">
         <div>
-          <h1>Order {o.order_number}</h1>
-          <p className="lede">Placed {formatDateTime(o.created_at)}</p>
+          <h1>{op.title("")}<span dir="ltr">{o.order_number}</span></h1>
+          <p className="lede">{op.placedOn(formatDateTime(o.created_at))}</p>
         </div>
         <span className="status-pill big" data-status={o.status}>{statusLabel(o.status)}</span>
       </header>
-      <p className="notice">{STATUS_HELP[o.status] ?? ""}</p>
+      <p className="notice">{t.statusHelp[o.status] ?? ""}</p>
 
       {!ended && (
-        <ol className="timeline" aria-label="Order progress">
+        <ol className="timeline" aria-label={op.progress}>
           {STEPS.map((s, i) => (
             <li key={s} className={i <= reached ? "done" : ""} aria-current={i === reached ? "step" : undefined}>
-              <strong>{s === "pending" ? "Placed" : statusLabel(s)}</strong>
+              <strong>{s === "pending" ? op.placed : statusLabel(s)}</strong>
               {when(s) && i <= reached && <span>{formatDateTime(when(s)!)}</span>}
             </li>
           ))}
@@ -56,32 +61,32 @@ export default async function OrderPage({ params }: { params: Promise<{ number: 
       )}
 
       {ship && (ship.carrier || ship.tracking_number) && (
-        <p className="panel">Courier: <strong>{ship.carrier ?? "Courier"}</strong>{ship.tracking_number && <>, tracking number <strong>{ship.tracking_number}</strong></>}</p>
+        <p className="panel">{op.courier}: <strong>{ship.carrier ?? op.courier}</strong>{ship.tracking_number && <>{sep}{op.tracking} <strong dir="ltr">{ship.tracking_number}</strong></>}</p>
       )}
 
       <div className="order-grid">
         <section className="panel" aria-labelledby="items-title">
-          <h2 id="items-title">Items</h2>
+          <h2 id="items-title">{op.items}</h2>
           <ul className="item-list">
             {items.map((it, i) => (
-              <li key={i}><span><strong>{it.product_name_snapshot}</strong><br />{it.size_color_snapshot}, qty {it.quantity}</span><span>{formatMoney(Number(it.unit_price) * it.quantity)}</span></li>
+              <li key={i}><span><strong>{it.product_name_snapshot}</strong><br /><span dir="ltr">{it.size_color_snapshot}</span>{sep}{op.qty(it.quantity)}</span><span>{formatMoney(Number(it.unit_price) * it.quantity)}</span></li>
             ))}
           </ul>
           <dl className="totals">
-            <div><dt>Subtotal</dt><dd>{formatMoney(Number(o.subtotal))}</dd></div>
-            <div><dt>Delivery</dt><dd>{Number(o.shipping_cost) ? formatMoney(Number(o.shipping_cost)) : "Free"}</dd></div>
-            {Number(o.discount_amount) > 0 && <div><dt>Discount</dt><dd>-{formatMoney(Number(o.discount_amount))}</dd></div>}
-            <div className="grand"><dt>Total</dt><dd>{formatMoney(Number(o.total_amount))}</dd></div>
+            <div><dt>{t.bag.subtotal}</dt><dd>{formatMoney(Number(o.subtotal))}</dd></div>
+            <div><dt>{t.bag.delivery}</dt><dd>{Number(o.shipping_cost) ? formatMoney(Number(o.shipping_cost)) : t.bag.free}</dd></div>
+            {Number(o.discount_amount) > 0 && <div><dt>{t.bag.discount}</dt><dd>-{formatMoney(Number(o.discount_amount))}</dd></div>}
+            <div className="grand"><dt>{t.bag.total}</dt><dd>{formatMoney(Number(o.total_amount))}</dd></div>
           </dl>
         </section>
         <section className="panel" aria-labelledby="deliver-title">
-          <h2 id="deliver-title">Delivery</h2>
-          <p>{o.customer_name}<br />{o.customer_phone}<br />{addr.address}<br />{addr.city}, {addr.governorate}</p>
-          <h2>Payment</h2>
-          <p>{o.payment_method === "card" ? "Card or wallet (Kashier)" : "Cash on delivery"}</p>
+          <h2 id="deliver-title">{op.delivery}</h2>
+          <p>{o.customer_name}<br /><span dir="ltr">{o.customer_phone}</span><br />{addr.address}<br />{addr.city}{sep}{gov(addr.governorate)}</p>
+          <h2>{op.payment}</h2>
+          <p>{o.payment_method === "card" ? op.card : op.cod}</p>
         </section>
       </div>
-      <p className="fine-print">Questions about this order? Email us and include the order number.</p>
+      <p className="fine-print">{op.questions}</p>
     </div>
   );
 }

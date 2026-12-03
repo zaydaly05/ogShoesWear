@@ -2,16 +2,20 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireUser } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
-import { formatMoney } from "@/lib/format";
-import { formatDate, statusLabel } from "@/lib/orders";
+import { getI18n } from "@/lib/i18n-server";
 import ProfileForm from "@/components/account/ProfileForm";
 import SavedShoes from "@/components/account/SavedShoes";
 import { signOut } from "./actions";
 
-export const metadata: Metadata = { title: "My account", robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.meta.account, robots: { index: false } };
+}
 
 export default async function AccountPage() {
   const user = await requireUser("/account");
+  const { t, money, date, status, sep } = await getI18n();
+  const a = t.account;
   const supabase = await createClient();
   const { data: orders } = await supabase.from("orders")
     .select("order_number, status, total_amount, created_at, payment_method, order_items(quantity)")
@@ -21,17 +25,17 @@ export default async function AccountPage() {
     <div className="page account-page">
       <header className="page-head">
         <div>
-          <h1>Hi{user.name ? `, ${user.name.split(" ")[0]}` : ""}</h1>
-          <p className="lede">Signed in as {user.email}</p>
+          <h1>{a.hi(user.name.split(" ")[0])}</h1>
+          <p className="lede">{a.signedInAs(user.email)}</p>
         </div>
         <div className="page-head-actions">
-          {user.isAdmin && <Link className="btn btn-ghost btn-small" href="/admin">Open admin</Link>}
-          <form action={signOut}><button className="btn btn-ghost btn-small" type="submit">Sign out</button></form>
+          {user.isAdmin && <Link className="btn btn-ghost btn-small" href="/admin">{a.openAdmin}</Link>}
+          <form action={signOut}><button className="btn btn-ghost btn-small" type="submit">{a.signOut}</button></form>
         </div>
       </header>
 
       <section className="panel" aria-labelledby="orders-title">
-        <h2 id="orders-title">Your orders</h2>
+        <h2 id="orders-title">{a.orders}</h2>
         {orders && orders.length > 0 ? (
           <ul className="order-list">
             {orders.map(o => {
@@ -39,28 +43,28 @@ export default async function AccountPage() {
               return (
                 <li key={o.order_number}>
                   <Link href={`/account/orders/${o.order_number}`} className="order-row">
-                    <span className="order-no">{o.order_number}</span>
-                    <span>{formatDate(o.created_at)}</span>
-                    <span>{pairs} {pairs === 1 ? "pair" : "pairs"}, {formatMoney(Number(o.total_amount))}</span>
-                    <span className="status-pill" data-status={o.status}>{statusLabel(o.status)}</span>
+                    <span className="order-no" dir="ltr">{o.order_number}</span>
+                    <span>{date(o.created_at)}</span>
+                    <span>{a.pairs(pairs)}{sep}{money(Number(o.total_amount))}</span>
+                    <span className="status-pill" data-status={o.status}>{status(o.status)}</span>
                   </Link>
                 </li>
               );
             })}
           </ul>
         ) : (
-          <p className="empty-note">No orders yet. Orders you place while signed in show up here. <Link href="/shop">Start shopping</Link></p>
+          <p className="empty-note">{a.noOrders} <Link href="/shop">{a.startShopping}</Link></p>
         )}
       </section>
 
       <section className="panel" aria-labelledby="saved-title">
-        <h2 id="saved-title">Saved shoes</h2>
+        <h2 id="saved-title">{a.saved}</h2>
         <SavedShoes />
       </section>
 
       <section className="panel" aria-labelledby="details-title">
-        <h2 id="details-title">Your details</h2>
-        <p className="fine-print">We use these to fill in checkout for you.</p>
+        <h2 id="details-title">{a.details}</h2>
+        <p className="fine-print">{a.detailsNote}</p>
         <ProfileForm name={user.name} phone={user.phone} size={user.defaultSize} />
       </section>
     </div>

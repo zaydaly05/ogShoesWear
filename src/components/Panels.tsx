@@ -8,9 +8,10 @@ import ShoeArt from "./ShoeArt";
 import Qty from "./Qty";
 import { useStore } from "./StoreProvider";
 import { CloseIcon, SearchIcon } from "./Icons";
-import { categoryLabel, tint } from "@/lib/products";
+import { tint } from "@/lib/products";
 import { useCatalog } from "./CatalogProvider";
-import { formatMoney } from "@/lib/format";
+import { useAuth } from "./AuthProvider";
+import { useI18n } from "./I18nProvider";
 import { lineKey } from "@/lib/cart";
 import { STORE } from "@/lib/config";
 
@@ -29,11 +30,13 @@ export default function Panels() {
 
 export function Totals() {
   const { totals } = useStore();
+  const { t, money: formatMoney } = useI18n();
+  const b = t.bag;
   return (
     <dl className="totals">
-      <div><dt>Subtotal</dt><dd>{formatMoney(totals.subtotal)}</dd></div>
-      <div><dt>Delivery</dt><dd>{totals.shipping ? formatMoney(totals.shipping) : "Free"}</dd></div>
-      <div className="grand"><dt>Total</dt><dd>{formatMoney(totals.total)}</dd></div>
+      <div><dt>{b.subtotal}</dt><dd>{formatMoney(totals.subtotal)}</dd></div>
+      <div><dt>{b.delivery}</dt><dd>{totals.shipping ? formatMoney(totals.shipping) : b.free}</dd></div>
+      <div className="grand"><dt>{b.total}</dt><dd>{formatMoney(totals.total)}</dd></div>
     </dl>
   );
 }
@@ -42,25 +45,30 @@ function CartDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { cart, totals, setQty, removeLine } = useStore();
   const { get: getProduct } = useCatalog();
   const router = useRouter();
+  const { user } = useAuth();
+  const { t, money: formatMoney } = useI18n();
+  const b = t.bag;
   const left = STORE.freeShippingOver - totals.subtotal;
   const empty = cart.length === 0;
 
   return (
-    <Drawer open={open} onClose={onClose} title="Your bag" footer={!empty && (
+    <Drawer open={open} onClose={onClose} title={b.title} closeLabel={b.close(b.title)} footer={!empty && (
       <div className="drawer-foot">
         <Totals />
-        <button className="btn btn-primary btn-block" onClick={() => { onClose(); router.push("/checkout"); }}>Check out</button>
+        <button className="btn btn-primary btn-block" onClick={() => { onClose(); router.push(user ? "/checkout" : "/login?next=%2Fcheckout"); }}>
+          {user ? b.checkout : b.signInCheckout}
+        </button>
       </div>
     )}>
       {empty ? (
         <div className="cart-empty">
-          <p>Your bag is empty.</p>
-          <Link className="btn btn-primary btn-small" href="/shop" onClick={onClose}>Browse shoes</Link>
+          <p>{b.empty}</p>
+          <Link className="btn btn-primary btn-small" href="/shop" onClick={onClose}>{b.browse}</Link>
         </div>
       ) : (
         <>
           <div className={`ship-meter${left <= 0 ? " done" : ""}`}>
-            <p>{left > 0 ? `Add ${formatMoney(left)} more for free delivery.` : "Your order ships free."}</p>
+            <p>{left > 0 ? b.freeMore(formatMoney(left)) : b.shipsFree}</p>
             <div className="meter"><span style={{ width: `${Math.min(100, (totals.subtotal / STORE.freeShippingOver) * 100)}%` }} /></div>
           </div>
           <ul className="cart-lines">
@@ -71,18 +79,18 @@ function CartDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
               const key = lineKey(l);
               return (
                 <li className="cart-line" key={key}>
-                  <Link href={`/shoes/${p.id}?c=${l.ci}`} className="line-visual" style={{ "--tint": tint(cw.colors[0]) } as React.CSSProperties} onClick={onClose} aria-label={`View ${p.name}`}>
+                  <Link href={`/shoes/${p.id}?c=${l.ci}`} className="line-visual" style={{ "--tint": tint(cw.colors[0]) } as React.CSSProperties} onClick={onClose} aria-label={b.view(p.name)}>
                     <ShoeArt product={p} ci={l.ci} />
                   </Link>
                   <div className="line-info">
                     <strong>{p.name}</strong>
-                    <span>{cw.name}, EU {l.size}</span>
-                    {p.hidden && <span className="line-warn">No longer available. Remove it to check out.</span>}
+                    <span>{b.line(cw.name, l.size)}</span>
+                    {p.hidden && <span className="line-warn">{b.gone}</span>}
                     <Qty small value={l.qty} label={p.name} onChange={q => setQty(key, q)} min={0} />
                   </div>
                   <div className="line-side">
                     <span className="line-price">{formatMoney(p.price * l.qty)}</span>
-                    <button type="button" className="line-remove" onClick={() => removeLine(key)}>Remove</button>
+                    <button type="button" className="line-remove" onClick={() => removeLine(key)}>{b.remove}</button>
                   </div>
                 </li>
               );
@@ -97,10 +105,12 @@ function CartDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
 function WishDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { wish, toggleWish } = useStore();
   const { get: getProduct } = useCatalog();
+  const { t, cat, money: formatMoney } = useI18n();
+  const b = t.bag;
   return (
-    <Drawer open={open} onClose={onClose} title="Saved shoes">
+    <Drawer open={open} onClose={onClose} title={b.saved} closeLabel={b.close(b.saved)}>
       {wish.length === 0 ? (
-        <div className="cart-empty"><p>Tap the heart on any shoe to save it here.</p></div>
+        <div className="cart-empty"><p>{b.savedEmpty}</p></div>
       ) : (
         <ul className="cart-lines">
           {wish.map(id => {
@@ -108,13 +118,13 @@ function WishDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
             if (!p) return null;
             return (
               <li className="cart-line" key={id}>
-                <Link href={`/shoes/${p.id}`} className="line-visual" style={{ "--tint": tint(p.colorways[0].colors[0]) } as React.CSSProperties} onClick={onClose} aria-label={`View ${p.name}`}>
+                <Link href={`/shoes/${p.id}`} className="line-visual" style={{ "--tint": tint(p.colorways[0].colors[0]) } as React.CSSProperties} onClick={onClose} aria-label={b.view(p.name)}>
                   <ShoeArt product={p} />
                 </Link>
-                <div className="line-info"><strong>{p.name}</strong><span>{categoryLabel(p.category)}</span></div>
+                <div className="line-info"><strong>{p.name}</strong><span>{cat(p.category)}</span></div>
                 <div className="line-side">
                   <span className="line-price">{formatMoney(p.price)}</span>
-                  <button type="button" className="line-remove" onClick={() => toggleWish(id)}>Remove</button>
+                  <button type="button" className="line-remove" onClick={() => toggleWish(id)}>{b.remove}</button>
                 </div>
               </li>
             );
@@ -129,6 +139,8 @@ function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void })
   const ref = useRef<HTMLDialogElement>(null);
   const [q, setQ] = useState("");
   const { products } = useCatalog();
+  const { t: tr, cat, money: formatMoney } = useI18n();
+  const s = tr.search;
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -140,25 +152,25 @@ function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void })
     const t = q.trim().toLowerCase();
     if (!t) return [];
     return products.filter(p =>
-      [p.name, p.category, p.gender, p.silhouette, p.description, ...p.colorways.map(c => c.name)].join(" ").toLowerCase().includes(t));
-  }, [q, products]);
+      [p.name, p.category, cat(p.category), p.gender, tr.gender[p.gender] ?? "", p.silhouette, p.description, ...p.colorways.map(c => c.name)].join(" ").toLowerCase().includes(t));
+  }, [q, products, cat, tr]);
 
   return (
-    <dialog ref={ref} className="search-dialog" aria-label="Search shoes" onClose={onClose} onClick={e => { if (e.target === ref.current) onClose(); }}>
+    <dialog ref={ref} className="search-dialog" aria-label={s.label} onClose={onClose} onClick={e => { if (e.target === ref.current) onClose(); }}>
       <div className="search-box">
         <SearchIcon />
-        <label className="visually-hidden" htmlFor="search-input">Search shoes</label>
-        <input id="search-input" type="search" placeholder="Search by name, style or colour" autoComplete="off" autoFocus value={q} onChange={e => setQ(e.target.value)} />
-        <button className="icon-btn" onClick={onClose} aria-label="Close search"><CloseIcon /></button>
+        <label className="visually-hidden" htmlFor="search-input">{s.label}</label>
+        <input id="search-input" type="search" placeholder={s.placeholder} autoComplete="off" autoFocus value={q} onChange={e => setQ(e.target.value)} />
+        <button className="icon-btn" onClick={onClose} aria-label={s.close}><CloseIcon /></button>
       </div>
       <ul className="search-results">
-        {!q.trim() && <li className="search-hint">Try &quot;running&quot;, &quot;high&quot;, &quot;kids&quot; or &quot;volt&quot;.</li>}
-        {q.trim() && hits.length === 0 && <li className="search-hint">No shoes match &quot;{q}&quot;. Try a style like running or lifestyle.</li>}
+        {!q.trim() && <li className="search-hint">{s.hint}</li>}
+        {q.trim() && hits.length === 0 && <li className="search-hint">{s.none(q)}</li>}
         {hits.map(p => (
           <li key={p.id}>
             <Link href={`/shoes/${p.id}`} onClick={onClose}>
               <span className="line-visual" style={{ "--tint": tint(p.colorways[0].colors[0]) } as React.CSSProperties}><ShoeArt product={p} /></span>
-              <span><span className="s-name">{p.name}</span><br /><span className="s-cat">{categoryLabel(p.category)}</span></span>
+              <span><span className="s-name">{p.name}</span><br /><span className="s-cat">{cat(p.category)}</span></span>
               <span className="s-price">{formatMoney(p.price)}</span>
             </Link>
           </li>

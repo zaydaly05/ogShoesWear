@@ -1,11 +1,13 @@
 import Link from "next/link";
+import { getI18n } from "@/lib/i18n-server";
 
-export default function NotFound() {
+export default async function NotFound() {
+  const { t } = await getI18n();
   return (
     <section className="message-page">
-      <h1 className="sticker-type" data-text="Lost a shoe?">Lost a shoe?</h1>
-      <p>We couldn&apos;t find that page. It may have moved, or the link may be wrong.</p>
-      <Link className="btn btn-primary" href="/#shop">Browse all shoes</Link>
+      <h1 className="sticker-type" data-text={t.notFound.title}>{t.notFound.title}</h1>
+      <p>{t.notFound.body}</p>
+      <Link className="btn btn-primary" href="/shop">{t.notFound.browse}</Link>
     </section>
   );
 }

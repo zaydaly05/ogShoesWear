@@ -1,5 +1,6 @@
 import { sizesFor, type Product } from "./products";
 import { STORE } from "./config";
+import type { Dict } from "./i18n";
 
 export interface CartLine {
   id: string;
@@ -11,22 +12,22 @@ export interface CartLine {
 export const lineKey = (l: Pick<CartLine, "id" | "ci" | "size">) => `${l.id}|${l.ci}|${l.size}`;
 
 /** Checks a cart sent from the browser against the catalogue. Returns clean lines or an error message. */
-export function validateCart(input: unknown, catalog: Product[]): { lines: CartLine[] } | { error: string } {
+export function validateCart(input: unknown, catalog: Product[], E: Dict["errors"]): { lines: CartLine[] } | { error: string } {
   const getProduct = (id: string) => catalog.find(p => p.id === id && !p.hidden);
-  if (!Array.isArray(input) || input.length === 0) return { error: "Your bag is empty." };
-  if (input.length > 15) return { error: "That is a lot of different pairs for one order. Split it into two orders, or contact us." };
+  if (!Array.isArray(input) || input.length === 0) return { error: E.EMPTY_BAG };
+  if (input.length > 15) return { error: E.TOO_MANY_LINES };
   const lines: CartLine[] = [];
   for (const raw of input) {
-    if (typeof raw !== "object" || raw === null) return { error: "Your bag has an item we couldn't read." };
+    if (typeof raw !== "object" || raw === null) return { error: E.badItem };
     const { id, ci, size, qty } = raw as Record<string, unknown>;
     const p = typeof id === "string" ? getProduct(id) : undefined;
-    if (!p) return { error: "A shoe in your bag is no longer available. Remove it and try again." };
+    if (!p) return { error: E.UNAVAILABLE };
     if (!Number.isInteger(ci) || (ci as number) < 0 || (ci as number) >= p.colorways.length)
-      return { error: `Choose a colour for ${p.name} again.` };
+      return { error: E.colourAgain(p.name) };
     if (!Number.isInteger(size) || !sizesFor(p).includes(size as number))
-      return { error: `Choose a size for ${p.name} again.` };
+      return { error: E.sizeAgain(p.name) };
     if (!Number.isInteger(qty) || (qty as number) < 1 || (qty as number) > STORE.maxQtyPerLine)
-      return { error: `Quantity for ${p.name} must be between 1 and ${STORE.maxQtyPerLine}.` };
+      return { error: E.qtyRange(p.name, STORE.maxQtyPerLine) };
     lines.push({ id: p.id, ci: ci as number, size: size as number, qty: qty as number });
   }
   return { lines };
