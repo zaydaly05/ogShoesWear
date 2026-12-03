@@ -1,26 +1,34 @@
 import Link from "next/link";
 import ShoeArt from "./ShoeArt";
-import { PRODUCTS, categoryLabel, getProduct } from "@/lib/products";
+import { categoryLabel, type Category, type Product } from "@/lib/products";
 
-const TILES: [string, string, string][] = [
-  ["lifestyle", "og-street-low", "#FFF6E0"],
-  ["running", "og-runner-x", "#CFF0FA"],
-  ["basketball", "og-court-pro", "#FFF200"],
-  ["kids", "og-mini-high", "#FFD6DC"]
+const TILES: [Category, string][] = [
+  ["lifestyle", "#FFF6E0"],
+  ["running", "#CFF0FA"],
+  ["basketball", "#FFF200"],
+  ["kids", "#FFD6DC"]
 ];
 
-export default function CategoryTiles() {
+/** Preferred cover shoe per style; falls back to the first shoe in that style. */
+const COVER: Record<string, string> = { lifestyle: "og-street-low", running: "og-runner-x", basketball: "og-court-pro", kids: "og-mini-high" };
+
+export default function CategoryTiles({ products }: { products: Product[] }) {
+  const tiles = TILES.map(([cat, bg]) => {
+    const list = products.filter(p => p.category === cat);
+    return { cat, bg, count: list.length, cover: list.find(p => p.id === COVER[cat]) ?? list[0] };
+  }).filter(t => t.count > 0);
+  if (!tiles.length) return null;
   return (
     <section className="categories" aria-labelledby="cat-title">
       <div className="section-head"><h2 id="cat-title">Shop by style</h2></div>
       <div className="cat-grid">
-        {TILES.map(([cat, pid, bg]) => (
-          <Link key={cat} className="cat-tile" href={`/?style=${cat}#shop`} scroll={false} style={{ "--tile": bg } as React.CSSProperties}>
+        {tiles.map(t => (
+          <Link key={t.cat} className="cat-tile" href={`/shop?style=${t.cat}`} style={{ "--tile": t.bg } as React.CSSProperties}>
             <div>
-              <h3>{categoryLabel(cat)}</h3>
-              <p>{PRODUCTS.filter(p => p.category === cat).length} styles</p>
+              <h3>{categoryLabel(t.cat)}</h3>
+              <p>{t.count} {t.count === 1 ? "style" : "styles"}</p>
             </div>
-            <ShoeArt product={getProduct(pid)!} />
+            {t.cover && <ShoeArt product={t.cover} />}
           </Link>
         ))}
       </div>

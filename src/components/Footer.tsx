@@ -14,16 +14,17 @@ export default function Footer() {
           <h3>Shop</h3>
           <ul>
             {["lifestyle", "running", "basketball", "kids", "sale"].map(s => (
-              <li key={s}><Link href={`/?style=${s}#shop`}>{s[0].toUpperCase() + s.slice(1)}</Link></li>
+              <li key={s}><Link href={`/shop?style=${s}`}>{s[0].toUpperCase() + s.slice(1)}</Link></li>
             ))}
           </ul>
         </nav>
         <nav aria-label="Help">
           <h3>Help</h3>
           <ul>
-            <li><Link href="/#sizes">Size guide</Link></li>
-            <li><Link href="/#help">Delivery and returns</Link></li>
-            <li><Link href="/#help">Payment</Link></li>
+            <li><Link href="/size-guide">Size guide</Link></li>
+            <li><Link href="/help">Delivery, returns and payment</Link></li>
+            <li><Link href="/about">About us</Link></li>
+            <li><Link href="/account">My account</Link></li>
             <li><a href={`mailto:${STORE.email}`}>Email us</a></li>
           </ul>
         </nav>

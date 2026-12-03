@@ -79,7 +79,7 @@ export default function ProductBuy({ p, children }: { p: Product; children: Reac
           </div>
         </fieldset>
         <fieldset className="pd-group">
-          <legend>Size (EU)<a href="/#sizes" className="pd-sizeguide">Size guide</a></legend>
+          <legend>Size (EU)<a href="/size-guide" className="pd-sizeguide">Size guide</a></legend>
           <div className={`size-grid${shake ? " shake" : ""}`} key={shake} ref={sizesRef}>
             {sizesFor(p).map(s => {
               const out = left(s) === 0;

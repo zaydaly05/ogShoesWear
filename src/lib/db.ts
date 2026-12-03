@@ -1,5 +1,5 @@
 import "server-only";
-import { getProduct, sizesFor } from "./products";
+import { sizesFor, type Product } from "./products";
 import type { CartLine } from "./cart";
 
 /*
@@ -13,11 +13,12 @@ const KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
 export const dbEnabled = () => Boolean(URL && KEY);
 
-async function rest<T>(path: string, init: RequestInit & { next?: { revalidate?: number; tags?: string[] } } = {}): Promise<T> {
+async function rest<T>(path: string, init: RequestInit & { next?: { revalidate?: number; tags?: string[] }; token?: string } = {}): Promise<T> {
   if (!URL || !KEY) throw new Error("DB_NOT_CONFIGURED");
+  const { token, ...rest } = init;
   const res = await fetch(`${URL}/rest/v1/${path}`, {
-    ...init,
-    headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, "Content-Type": "application/json", ...init.headers },
+    ...rest,
+    headers: { apikey: KEY, Authorization: `Bearer ${token ?? KEY}`, "Content-Type": "application/json", ...init.headers },
     signal: init.signal ?? AbortSignal.timeout(6000)
   });
   const text = await res.text();
@@ -30,30 +31,28 @@ async function rest<T>(path: string, init: RequestInit & { next?: { revalidate?:
   return body as T;
 }
 
-/** SKU format used in the database: OG-ONE-HIGH-ORIG-42 */
-export function skuFor(productId: string, ci: number, size: number) {
-  const p = getProduct(productId);
-  if (!p) return null;
-  const letters = p.colorways[ci]?.name.replace(/[^A-Za-z]/g, "").slice(0, 4).toUpperCase();
-  return letters ? `${productId.toUpperCase()}-${letters}-${size}` : null;
-}
-
 export type StockMap = Record<number, Record<number, number>>; // colourway index -> EU size -> pairs available
 
-/** Live stock for one product, cached for 30 seconds. Returns null when the database can't be reached. */
-export async function getStock(productId: string): Promise<StockMap | null> {
-  const p = getProduct(productId);
-  if (!p || !dbEnabled()) return null;
+interface VariantRow { id: string; sku: string; colorway_id: string; size_eu: number; stock_qty: number; reserved_qty: number }
+
+const variantsFor = (p: Product, init: Parameters<typeof rest>[1]) => {
+  const ids = p.colorways.map(c => c.id).filter(Boolean);
+  if (!ids.length) return Promise.resolve([] as VariantRow[]);
+  return rest<VariantRow[]>(`product_variants?select=id,sku,colorway_id,size_eu,stock_qty,reserved_qty&colorway_id=in.(${ids.join(",")})`, init);
+};
+
+/** Live stock for one shoe, cached for 30 seconds. Returns null when the database can't be reached. */
+export async function getStock(p: Product): Promise<StockMap | null> {
+  if (!dbEnabled() || !p.colorways.every(c => c.id)) return null;
   try {
-    const rows = await rest<{ sku: string; stock_qty: number; reserved_qty: number }[]>(
-      `product_variants?select=sku,stock_qty,reserved_qty&sku=like.${encodeURIComponent(productId.toUpperCase())}-*`,
-      { next: { revalidate: 30, tags: [`stock:${productId}`, "stock"] } }
-    );
-    const bySku = new Map(rows.map(r => [r.sku, Math.max(0, r.stock_qty - r.reserved_qty)]));
+    const rows = await variantsFor(p, { next: { revalidate: 30, tags: [`stock:${p.id}`, "stock"] } });
     const out: StockMap = {};
-    p.colorways.forEach((_, ci) => {
+    p.colorways.forEach((cw, ci) => {
       out[ci] = {};
-      for (const s of sizesFor(p)) out[ci][s] = bySku.get(skuFor(p.id, ci, s)!) ?? 0;
+      for (const s of sizesFor(p)) {
+        const v = rows.find(r => r.colorway_id === cw.id && Number(r.size_eu) === s);
+        out[ci][s] = v ? Math.max(0, v.stock_qty - v.reserved_qty) : 0;
+      }
     });
     return out;
   } catch {
@@ -67,25 +66,40 @@ export interface PlacedOrder {
   lines: { name: string; desc: string; price: number; qty: number }[];
 }
 
+/** Thrown when a size sells out between adding it to the bag and checking out. */
+export class OutOfStock extends Error {
+  constructor(public lineIndex: number) { super("OUT_OF_STOCK"); }
+}
+
 /**
- * Creates an order and takes the pairs out of stock in one database transaction.
- * Card orders hold their stock for 60 minutes while the shopper pays.
+ * Creates an order and reserves its pairs in one database transaction.
+ * With a signed-in shopper's token the order is linked to their account.
+ * Card orders hold their pairs for 60 minutes while the shopper pays.
  */
-export async function placeOrder(lines: CartLine[], customer: Customer, method: "cod" | "card", promo?: string): Promise<PlacedOrder> {
-  const skus = lines.map(l => skuFor(l.id, l.ci, l.size));
-  if (skus.some(s => !s)) throw new Error("UNAVAILABLE");
-  const list = skus.map(s => `"${s}"`).join(",");
-  const variants = await rest<{ id: string; sku: string }[]>(
-    `product_variants?select=id,sku&sku=in.(${encodeURIComponent(list)})`, { cache: "no-store" }
-  );
-  const idBySku = new Map(variants.map(v => [v.sku, v.id]));
-  const items = lines.map((l, i) => ({ variant_id: idBySku.get(skus[i]!), qty: l.qty }));
-  if (items.some(i => !i.variant_id)) throw new Error("UNAVAILABLE");
-  return rest<PlacedOrder>("rpc/place_order", {
-    method: "POST",
-    cache: "no-store",
-    body: JSON.stringify({ p_items: items, p_customer: customer, p_promo: promo || null, p_payment_method: method })
+export async function placeOrder(lines: CartLine[], catalog: Product[], customer: Customer, method: "cod" | "card",
+  promo?: string, token?: string): Promise<PlacedOrder> {
+  const shoes = lines.map(l => catalog.find(p => p.id === l.id));
+  if (shoes.some(p => !p)) throw new Error("UNAVAILABLE");
+  const uniq = [...new Set(shoes as Product[])];
+  const rows = (await Promise.all(uniq.map(p => variantsFor(p, { cache: "no-store" })))).flat();
+  const items = lines.map((l, i) => {
+    const cw = shoes[i]!.colorways[l.ci];
+    const v = cw && rows.find(r => r.colorway_id === cw.id && Number(r.size_eu) === l.size);
+    return { variant_id: v?.id, sku: v?.sku, qty: l.qty };
   });
+  if (items.some(i => !i.variant_id)) throw new Error("UNAVAILABLE");
+  try {
+    return await rest<PlacedOrder>("rpc/place_order", {
+      method: "POST",
+      cache: "no-store",
+      token,
+      body: JSON.stringify({ p_items: items.map(({ variant_id, qty }) => ({ variant_id, qty })), p_customer: customer, p_promo: promo || null, p_payment_method: method })
+    });
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "";
+    if (msg.startsWith("OUT_OF_STOCK:")) throw new OutOfStock(items.findIndex(i => i.sku === msg.slice(13)));
+    throw e;
+  }
 }
 
 /* ---- Payment functions. These need the private server token, so they only work from this server. ---- */

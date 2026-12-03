@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ShoeArt from "./ShoeArt";
 import { Totals } from "./Panels";
 import { useStore } from "./StoreProvider";
-import { getProduct } from "@/lib/products";
+import { useCatalog } from "./CatalogProvider";
+import { useAuth } from "./AuthProvider";
+import { supabaseBrowser } from "@/lib/supabase/browser";
 import { formatMoney } from "@/lib/format";
 import { lineKey } from "@/lib/cart";
 import { GOVERNORATES, STORE, normaliseEgyptPhone } from "@/lib/config";
@@ -24,6 +26,44 @@ interface CodOrder { id: string; name: string; phone: string; total: number; wha
 
 export default function CheckoutClient() {
   const { cart, totals, ready, clearCart } = useStore();
+  const { get: getProduct } = useCatalog();
+  const { user } = useAuth();
+  const formRef = useRef<HTMLFormElement>(null);
+  const [saveDetails, setSaveDetails] = useState(true);
+  const unavailable = cart.filter(l => getProduct(l.id)?.hidden).map(l => getProduct(l.id)!.name);
+
+  // Signed in: fill in the saved name, phone and address (only fields still empty).
+  useEffect(() => {
+    if (!user) return;
+    const sb = supabaseBrowser();
+    Promise.all([
+      sb.from("profiles").select("full_name, phone").eq("id", user.id).maybeSingle(),
+      sb.from("addresses").select("full_name, phone, governorate, city, street, building").eq("user_id", user.id)
+        .order("is_default", { ascending: false }).limit(1).maybeSingle()
+    ]).then(([{ data: prof }, { data: addr }]) => {
+      const form = formRef.current;
+      if (!form) return;
+      const values: Record<string, string | null | undefined> = {
+        name: addr?.full_name || prof?.full_name || user.name, phone: addr?.phone || prof?.phone, email: user.email,
+        governorate: addr?.governorate, city: addr?.city, address: addr?.street, area: addr?.building
+      };
+      for (const [k, v] of Object.entries(values)) {
+        const el = form.elements.namedItem(k) as HTMLInputElement | HTMLSelectElement | null;
+        if (el && v && !el.value) el.value = v;
+      }
+    });
+  }, [user]);
+
+  async function rememberDetails(d: Record<string, string>) {
+    if (!user || !saveDetails) return;
+    const sb = supabaseBrowser();
+    const phone = normaliseEgyptPhone(d.phone) ?? d.phone;
+    await sb.from("profiles").update({ full_name: d.name, phone }).eq("id", user.id);
+    const address = { full_name: d.name, phone, governorate: d.governorate, city: d.city, street: d.address, building: d.area || null };
+    const { data: existing } = await sb.from("addresses").select("id").eq("user_id", user.id).eq("is_default", true).maybeSingle();
+    if (existing) await sb.from("addresses").update(address).eq("id", existing.id);
+    else await sb.from("addresses").insert({ ...address, user_id: user.id, is_default: true });
+  }
   const [method, setMethod] = useState<Method>("cod");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -41,7 +81,8 @@ export default function CheckoutClient() {
         <p>We&apos;ll call or message {done.phone} to confirm before it ships. Pay the courier {formatMoney(done.total)} in cash when it arrives.</p>
         <div className="confirm-actions">
           {done.whatsapp && <a className="btn btn-ghost" href={done.whatsapp} target="_blank" rel="noopener noreferrer">Send order on WhatsApp</a>}
-          <Link className="btn btn-primary" href="/">Keep shopping</Link>
+          {user && <Link className="btn btn-ghost" href={`/account/orders/${done.id}`}>Track this order</Link>}
+          <Link className="btn btn-primary" href="/shop">Keep shopping</Link>
         </div>
       </section>
     );
@@ -52,7 +93,7 @@ export default function CheckoutClient() {
       <section className="message-page">
         <h1>Your bag is empty</h1>
         <p>Add a pair to your bag to check out.</p>
-        <Link className="btn btn-primary" href="/#shop">Browse shoes</Link>
+        <Link className="btn btn-primary" href="/shop">Browse shoes</Link>
       </section>
     );
   }
@@ -75,6 +116,10 @@ export default function CheckoutClient() {
     e.preventDefault();
     const form = e.currentTarget;
     if (busy || !validate(form)) return;
+    if (unavailable.length) {
+      setError(`${unavailable.join(", ")} ${unavailable.length === 1 ? "is" : "are"} no longer available. Remove ${unavailable.length === 1 ? "it" : "them"} from your bag to check out.`);
+      return;
+    }
     const d = Object.fromEntries(new FormData(form)) as Record<string, string>;
     setBusy(true);
     setError("");
@@ -92,6 +137,7 @@ export default function CheckoutClient() {
         })
       });
       const data = await res.json().catch(() => ({}));
+      if (res.ok && data.order) await rememberDetails(d).catch(() => {});
       if (!res.ok || !data.order) {
         if (data.field) setErrors(x => ({ ...x, [data.field]: data.error }));
         throw new Error(data.error || "We couldn't place your order. Try again in a moment.");
@@ -107,8 +153,8 @@ export default function CheckoutClient() {
         const text = [
           `Order ${id} (cash on delivery)`,
           ...cart.map(l => {
-            const p = getProduct(l.id)!;
-            return `${l.qty} x ${p.name} (${p.colorways[l.ci].name}, EU ${l.size})`;
+            const p = getProduct(l.id);
+            return p ? `${l.qty} x ${p.name} (${(p.colorways[l.ci] ?? p.colorways[0]).name}, EU ${l.size})` : "";
           }),
           `Total: ${formatMoney(data.order.total)}`
         ].join("\n");
@@ -152,7 +198,7 @@ export default function CheckoutClient() {
             </label>
           </fieldset>
 
-            <form className="co-form" noValidate onSubmit={placeOrder}>
+            <form className="co-form" noValidate onSubmit={placeOrder} ref={formRef}>
               <fieldset>
                 <legend>Contact</legend>
                 {field("name", "Full name", { autoComplete: "name", minLength: 2 })}
@@ -183,6 +229,14 @@ export default function CheckoutClient() {
                   <textarea id="co-notes" name="notes" rows={2} />
                 </div>
               </fieldset>
+              {user ? (
+                <label className="check-row">
+                  <input type="checkbox" checked={saveDetails} onChange={e => setSaveDetails(e.target.checked)} />
+                  <span>Save these details to my account for next time</span>
+                </label>
+              ) : (
+                <p className="fine-print"><Link href="/login?next=/checkout">Sign in with Google</Link> to fill this in for you next time and track your order. Optional.</p>
+              )}
               <button className="btn btn-primary btn-block" type="submit" disabled={!ready || busy}>
                 {busy ? (method === "card" ? "Opening secure payment…" : "Placing your order…")
                   : method === "card" ? `Continue to pay ${formatMoney(totals.total)}` : `Place order, pay ${formatMoney(totals.total)} on delivery`}
@@ -201,11 +255,12 @@ export default function CheckoutClient() {
           <h2>Order summary</h2>
           <ul className="co-lines">
             {cart.map(l => {
-              const p = getProduct(l.id)!;
+              const p = getProduct(l.id);
+              if (!p) return null;
               return (
                 <li key={lineKey(l)}>
                   <div className="line-visual"><ShoeArt product={p} ci={l.ci} /></div>
-                  <div><strong>{p.name}</strong>{p.colorways[l.ci].name}, EU {l.size}, qty {l.qty}</div>
+                  <div><strong>{p.name}</strong>{(p.colorways[l.ci] ?? p.colorways[0]).name}, EU {l.size}, qty {l.qty}{p.hidden && <><br /><span className="line-warn">No longer available</span></>}</div>
                   <span>{formatMoney(p.price * l.qty)}</span>
                 </li>
               );

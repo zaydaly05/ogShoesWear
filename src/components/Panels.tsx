@@ -8,7 +8,8 @@ import ShoeArt from "./ShoeArt";
 import Qty from "./Qty";
 import { useStore } from "./StoreProvider";
 import { CloseIcon, SearchIcon } from "./Icons";
-import { PRODUCTS, categoryLabel, getProduct, tint } from "@/lib/products";
+import { categoryLabel, tint } from "@/lib/products";
+import { useCatalog } from "./CatalogProvider";
 import { formatMoney } from "@/lib/format";
 import { lineKey } from "@/lib/cart";
 import { STORE } from "@/lib/config";
@@ -39,6 +40,7 @@ export function Totals() {
 
 function CartDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { cart, totals, setQty, removeLine } = useStore();
+  const { get: getProduct } = useCatalog();
   const router = useRouter();
   const left = STORE.freeShippingOver - totals.subtotal;
   const empty = cart.length === 0;
@@ -53,7 +55,7 @@ function CartDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
       {empty ? (
         <div className="cart-empty">
           <p>Your bag is empty.</p>
-          <Link className="btn btn-primary btn-small" href="/#shop" onClick={onClose}>Browse shoes</Link>
+          <Link className="btn btn-primary btn-small" href="/shop" onClick={onClose}>Browse shoes</Link>
         </div>
       ) : (
         <>
@@ -63,8 +65,9 @@ function CartDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
           </div>
           <ul className="cart-lines">
             {cart.map(l => {
-              const p = getProduct(l.id)!;
-              const cw = p.colorways[l.ci];
+              const p = getProduct(l.id);
+              if (!p) return null;
+              const cw = p.colorways[l.ci] ?? p.colorways[0];
               const key = lineKey(l);
               return (
                 <li className="cart-line" key={key}>
@@ -74,6 +77,7 @@ function CartDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
                   <div className="line-info">
                     <strong>{p.name}</strong>
                     <span>{cw.name}, EU {l.size}</span>
+                    {p.hidden && <span className="line-warn">No longer available. Remove it to check out.</span>}
                     <Qty small value={l.qty} label={p.name} onChange={q => setQty(key, q)} min={0} />
                   </div>
                   <div className="line-side">
@@ -92,6 +96,7 @@ function CartDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
 
 function WishDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { wish, toggleWish } = useStore();
+  const { get: getProduct } = useCatalog();
   return (
     <Drawer open={open} onClose={onClose} title="Saved shoes">
       {wish.length === 0 ? (
@@ -99,7 +104,8 @@ function WishDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
       ) : (
         <ul className="cart-lines">
           {wish.map(id => {
-            const p = getProduct(id)!;
+            const p = getProduct(id);
+            if (!p) return null;
             return (
               <li className="cart-line" key={id}>
                 <Link href={`/shoes/${p.id}`} className="line-visual" style={{ "--tint": tint(p.colorways[0].colors[0]) } as React.CSSProperties} onClick={onClose} aria-label={`View ${p.name}`}>
@@ -122,6 +128,7 @@ function WishDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
 function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [q, setQ] = useState("");
+  const { products } = useCatalog();
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -132,9 +139,9 @@ function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void })
   const hits = useMemo(() => {
     const t = q.trim().toLowerCase();
     if (!t) return [];
-    return PRODUCTS.filter(p =>
+    return products.filter(p =>
       [p.name, p.category, p.gender, p.silhouette, p.description, ...p.colorways.map(c => c.name)].join(" ").toLowerCase().includes(t));
-  }, [q]);
+  }, [q, products]);
 
   return (
     <dialog ref={ref} className="search-dialog" aria-label="Search shoes" onClose={onClose} onClick={e => { if (e.target === ref.current) onClose(); }}>

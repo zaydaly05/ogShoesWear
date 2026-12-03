@@ -1,8 +1,9 @@
 import { validateCart } from "@/lib/cart";
-import { dbEnabled, paymentAbandon, paymentAttach, paymentsEnabled, placeOrder } from "@/lib/db";
+import { OutOfStock, dbEnabled, paymentAbandon, paymentAttach, paymentsEnabled, placeOrder } from "@/lib/db";
 import { createSession, kashierEnabled } from "@/lib/kashier";
 import { GOVERNORATES, normaliseEgyptPhone } from "@/lib/config";
-import { getProduct } from "@/lib/products";
+import { getAllProducts } from "@/lib/catalog";
+import { createClient } from "@/lib/supabase/server";
 
 const MESSAGES: Record<string, string> = {
   EMPTY_BAG: "Your bag is empty.",
@@ -36,7 +37,8 @@ export async function POST(req: Request) {
     return Response.json({ error: "Card payment isn't available right now. Choose cash on delivery, or try again later." }, { status: 503 });
   }
 
-  const cart = validateCart(body.items);
+  const catalog = await getAllProducts();
+  const cart = validateCart(body.items, catalog);
   if ("error" in cart) return Response.json({ error: cart.error }, { status: 400 });
 
   const c = (body.customer ?? {}) as Record<string, unknown>;
@@ -61,8 +63,15 @@ export async function POST(req: Request) {
     return Response.json({ error: "Enter a valid email, or leave it empty.", field: "email" }, { status: 400 });
   }
 
+  // Signed-in shoppers: the database links the order to their account from this token.
+  let token: string | undefined;
   try {
-    const order = await placeOrder(cart.lines, customer, method, str(body.promo, 40) || undefined);
+    const { data } = await (await createClient()).auth.getSession();
+    token = data.session?.access_token;
+  } catch { /* guest */ }
+
+  try {
+    const order = await placeOrder(cart.lines, catalog, customer, method, str(body.promo, 40) || undefined, token);
     if (method === "cod") return Response.json({ order }, { status: 201 });
 
     try {
@@ -80,10 +89,9 @@ export async function POST(req: Request) {
     }
   } catch (e) {
     const msg = e instanceof Error ? e.message : "";
-    if (msg.startsWith("OUT_OF_STOCK:")) {
-      const sku = msg.slice(13);
-      const line = cart.lines.find(l => sku.startsWith(l.id.toUpperCase() + "-") && sku.endsWith("-" + l.size));
-      const p = line && getProduct(line.id);
+    if (e instanceof OutOfStock) {
+      const line = cart.lines[e.lineIndex];
+      const p = line && catalog.find(x => x.id === line.id);
       return Response.json({
         error: p ? `${p.name} in EU ${line!.size} just sold out or has fewer pairs left than you asked for. Change the size or quantity and try again.`
                  : "One of your sizes just sold out. Check your bag and try again."

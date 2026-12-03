@@ -40,11 +40,12 @@ const SIZE_ROWS = [
   [44, 9.5, 10.5, 11.5, 28], [45, 10.5, 11.5, 12.5, 29], [46, 11, 12, 13, 29.5]
 ];
 
-export function SizeGuide() {
+export function SizeGuide({ asPage = false }: { asPage?: boolean }) {
+  const H = asPage ? "h1" : "h2";
   return (
     <section className="sizes" id="sizes" aria-labelledby="sizes-title">
       <div className="sizes-copy">
-        <h2 id="sizes-title">Size guide</h2>
+        <H id="sizes-title">Size guide</H>
         <p>Our shoes fit true to size. If you&apos;re between two sizes, take the larger one.</p>
         <h3>Measure your foot at home</h3>
         <ol className="measure-steps">
@@ -65,12 +66,13 @@ export function SizeGuide() {
   );
 }
 
-export function About() {
+export function About({ asPage = false }: { asPage?: boolean }) {
+  const H = asPage ? "h1" : "h2";
   return (
     <section className="about" aria-labelledby="about-title">
       <Image className="about-logo" src="/assets/logo-400.png" alt="OG Shoeswear logo" width={320} height={297} />
       <div className="about-copy">
-        <h2 id="about-title">From Osama Ghanem</h2>
+        <H id="about-title">From Osama Ghanem</H>
         <p>OG started with a simple idea: good shoes shouldn&apos;t be hard to find or hard to buy. I pick every model in this shop myself, and I only stock pairs I&apos;d wear.</p>
         <p>If you have a question about a size, a colour or your order, message us. A real person will answer.</p>
         <p className="signature">Osama Ghanem, founder</p>
@@ -79,17 +81,20 @@ export function About() {
   );
 }
 
-export function Faq() {
+export function Faq({ asPage = false }: { asPage?: boolean }) {
+  const H = asPage ? "h1" : "h2";
   const items: [string, React.ReactNode][] = [
     ["How long does delivery take?", "We deliver to all 27 governorates in Egypt. Orders ship within 24 hours on working days and most arrive in 2 to 4 working days. We'll call or message you before the courier comes."],
     ["How do I pay?", "Choose cash on delivery and pay the courier when your shoes arrive, or pay by card at checkout. All prices are in Egyptian pounds (EGP)."],
     ["Can I return or exchange a pair?", "Yes. Send shoes back unworn, in their original box, within 14 days of delivery. We'll exchange the size or refund you in full."],
-    ["Are the shoes true to size?", "Yes. Check the size guide above, and if you're between sizes, take the larger one."],
+    ["Are the shoes true to size?", <>Yes. Check the <a href="/size-guide">size guide</a>, and if you&apos;re between sizes, take the larger one.</>],
+    ["What happens after I order?", "We call or message you to confirm, pack your pair and hand it to the courier. If you ordered while signed in, you can follow each step under My account."],
+    ["Do I need an account?", <>No. You can order as a guest. <a href="/login">Signing in with Google</a> saves your address and lets you track your orders and saved shoes on any device.</>],
     ["How do I contact you?", <>Email <a href={`mailto:${STORE.email}`}>{STORE.email}</a> or message us on Instagram. We reply within one working day.</>]
   ];
   return (
     <section className="faq" id="help" aria-labelledby="faq-title">
-      <h2 id="faq-title">Questions</h2>
+      <H id="faq-title">{asPage ? "Help and questions" : "Questions"}</H>
       <div className="faq-list">
         {items.map(([q, a]) => (
           <details key={q}><summary>{q}</summary><p>{a}</p></details>

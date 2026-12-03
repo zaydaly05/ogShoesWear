@@ -2,6 +2,9 @@ import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque } from "next/font/google";
 import "./globals.css";
 import { StoreProvider } from "@/components/StoreProvider";
+import { CatalogProvider } from "@/components/CatalogProvider";
+import { AuthProvider } from "@/components/AuthProvider";
+import { getAllProducts } from "@/lib/catalog";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import Panels from "@/components/Panels";
@@ -36,12 +39,15 @@ const orgLd = {
   areaServed: { "@type": "Country", name: "Egypt" }
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const products = await getAllProducts();
   return (
     <html lang="en" className={font.variable}>
       <body>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(orgLd) }} />
         <a className="skip-link" href="#main">Skip to content</a>
+        <CatalogProvider products={products}>
+        <AuthProvider>
         <StoreProvider>
           <div className="promo-bar" role="note">
             <p>Free delivery on orders over {formatMoney(STORE.freeShippingOver)}. Returns are free within 14 days.</p>
@@ -51,6 +57,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Footer />
           <Panels />
         </StoreProvider>
+        </AuthProvider>
+        </CatalogProvider>
       </body>
     </html>
   );

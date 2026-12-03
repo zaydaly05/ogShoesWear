@@ -3,16 +3,18 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import ProductCard from "./ProductCard";
-import { CATEGORIES, PRODUCTS } from "@/lib/products";
+import { CATEGORIES, type Product } from "@/lib/products";
+import { useCatalog } from "./CatalogProvider";
 
 type Sort = "featured" | "price-asc" | "price-desc" | "name";
-const SORTERS: Record<Exclude<Sort, "featured">, (a: typeof PRODUCTS[number], b: typeof PRODUCTS[number]) => number> = {
+const SORTERS: Record<Exclude<Sort, "featured">, (a: Product, b: Product) => number> = {
   "price-asc": (a, b) => a.price - b.price,
   "price-desc": (a, b) => b.price - a.price,
   name: (a, b) => a.name.localeCompare(b.name)
 };
 
 export default function Shop() {
+  const { products } = useCatalog();
   const params = useSearchParams();
   const router = useRouter();
   const style = CATEGORIES.some(c => c.id === params.get("style")) ? params.get("style")! : "all";
@@ -20,21 +22,21 @@ export default function Shop() {
   const [sort, setSort] = useState<Sort>("featured");
 
   const setStyle = (s: string) => {
-    router.replace(s === "all" ? "/#shop" : `/?style=${s}#shop`, { scroll: false });
+    router.replace(s === "all" ? "/shop" : `/shop?style=${s}`, { scroll: false });
   };
 
   const list = useMemo(() => {
-    let l = PRODUCTS.filter(p =>
+    let l = products.filter(p =>
       (style === "all" || (style === "sale" ? !!p.compareAt : p.category === style)) &&
       (gender === "all" || p.gender === gender));
     if (sort !== "featured") l = [...l].sort(SORTERS[sort]);
     return l;
-  }, [style, gender, sort]);
+  }, [products, style, gender, sort]);
 
   return (
     <section className="shop" id="shop" aria-labelledby="shop-title">
       <div className="section-head">
-        <h2 id="shop-title">The collection</h2>
+        <h1 id="shop-title">The collection</h1>
         <p className="result-count" aria-live="polite">{list.length} {list.length === 1 ? "style" : "styles"}</p>
       </div>
       <div className="toolbar">

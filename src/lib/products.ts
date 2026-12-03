@@ -8,6 +8,8 @@ export type Gender = "men" | "women" | "unisex" | "kids";
 export type Palette = [string, string, string, string, string, string, string, string];
 
 export interface Colorway {
+  /** Database id, when the catalogue comes from Supabase */
+  id?: string;
   name: string;
   colors: Palette;
   /** Optional real photo, e.g. "/products/og-one-high-original.jpg" (place files in /public/products) */
@@ -15,14 +17,19 @@ export interface Colorway {
 }
 
 export interface Product {
+  /** URL slug, e.g. "og-one-high". Used in links, carts and saved lists. */
   id: string;
+  /** Database id, when the catalogue comes from Supabase */
+  uuid?: string;
+  /** Hidden by the owner: the page says "No longer available" and checkout refuses it. */
+  hidden?: boolean;
   name: string;
   category: Category;
   gender: Gender;
   silhouette: Silhouette;
   price: number;
   compareAt?: number;
-  badge?: "Bestseller" | "New" | "Sale" | "Kids";
+  badge?: string;
   description: string;
   features: string[];
   sizes?: number[];
@@ -37,7 +44,8 @@ const C = {
 };
 const KID_SIZES = [28, 29, 30, 31, 32, 33, 34, 35];
 
-export const PRODUCTS: Product[] = [
+/** The original catalogue. Used only if the database can't be reached. */
+export const FALLBACK_PRODUCTS: Product[] = [
   {
     id: "og-one-high", name: "OG One High", category: "lifestyle", gender: "unisex",
     silhouette: "high", price: 3299, badge: "Bestseller",
@@ -164,6 +172,8 @@ export const PRODUCTS: Product[] = [
   }
 ];
 
+export const PALETTE_KEYS = ["upper", "toe", "heel", "stripe", "laces", "midsole", "sole", "outline"] as const;
+
 export const CATEGORIES: { id: Category | "all" | "sale"; label: string }[] = [
   { id: "all", label: "All shoes" },
   { id: "lifestyle", label: "Lifestyle" },
@@ -173,7 +183,6 @@ export const CATEGORIES: { id: Category | "all" | "sale"; label: string }[] = [
   { id: "sale", label: "Sale" }
 ];
 
-export const getProduct = (id: string) => PRODUCTS.find(p => p.id === id);
 export const sizesFor = (p: Product) => p.sizes ?? STORE.adultSizes;
 export const categoryLabel = (id: string) => CATEGORIES.find(c => c.id === id)?.label ?? id;
 

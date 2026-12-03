@@ -1,7 +1,9 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { getProduct } from "@/lib/products";
+import { useCatalog } from "./CatalogProvider";
+import { useAuth } from "./AuthProvider";
+import { supabaseBrowser } from "@/lib/supabase/browser";
 import { STORE } from "@/lib/config";
 import { cartTotals, lineKey, type CartLine } from "@/lib/cart";
 
@@ -47,14 +49,37 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [toast, setToast] = useState("");
   const [bump, setBump] = useState(0);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const { get: getProduct, all } = useCatalog();
+  const { user } = useAuth();
+  const synced = useRef("");
 
   useEffect(() => {
     setCart(load<CartLine[]>("cart", []).filter(l => getProduct(l.id)));
     setWish(load<string[]>("wish", []).filter(id => getProduct(id)));
     setReady(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => { if (ready) save("cart", cart); }, [cart, ready]);
+
+  // Signed in: saved shoes live in the account too. Shoes saved while signed out are merged in.
+  useEffect(() => {
+    if (!ready || !user || synced.current === user.id) return;
+    synced.current = user.id;
+    const sb = supabaseBrowser();
+    const slugOf = new Map(all.filter(p => p.uuid).map(p => [p.uuid!, p.id]));
+    sb.from("wishlist_items").select("product_id").not("product_id", "is", null).then(({ data, error }) => {
+      if (error || !data) return;
+      const remote = data.map(r => slugOf.get(r.product_id as string)).filter((x): x is string => !!x);
+      setWish(prev => {
+        const missing = prev.filter(id => !remote.includes(id));
+        const rows = missing.map(id => getProduct(id)?.uuid).filter(Boolean).map(product_id => ({ user_id: user.id, product_id }));
+        if (rows.length) void sb.from("wishlist_items").upsert(rows, { onConflict: "user_id,product_id", ignoreDuplicates: true });
+        return [...remote, ...missing];
+      });
+    });
+  }, [ready, user, all, getProduct]);
+  useEffect(() => { if (!user) synced.current = ""; }, [user]);
   useEffect(() => { if (ready) save("wish", wish); }, [wish, ready]);
 
   // Keep tabs in sync
@@ -82,7 +107,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     });
     setBump(b => b + 1);
     showToast(`Added ${getProduct(l.id)?.name} to your bag`);
-  }, [showToast]);
+  }, [showToast, getProduct]);
 
   const setQty = useCallback((key: string, qty: number) => {
     setCart(prev => qty < 1
@@ -96,24 +121,30 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (line) showToast(`Removed ${getProduct(line.id)?.name} from your bag`);
       return prev.filter(x => lineKey(x) !== key);
     });
-  }, [showToast]);
+  }, [showToast, getProduct]);
 
   const clearCart = useCallback(() => setCart([]), []);
 
   const toggleWish = useCallback((id: string) => {
     setWish(prev => {
       const on = !prev.includes(id);
+      const uuid = getProduct(id)?.uuid;
+      if (user && uuid) {
+        const t = supabaseBrowser().from("wishlist_items");
+        void (on ? t.upsert({ user_id: user.id, product_id: uuid }, { onConflict: "user_id,product_id", ignoreDuplicates: true })
+                 : t.delete().eq("user_id", user.id).eq("product_id", uuid));
+      }
       showToast(on ? `Saved ${getProduct(id)?.name}` : `Removed ${getProduct(id)?.name} from saved shoes`);
       return on ? [...prev, id] : prev.filter(x => x !== id);
     });
-  }, [showToast]);
+  }, [showToast, getProduct, user]);
 
   const value = useMemo<StoreState>(() => ({
     cart, wish, ready, panel, toast, bump,
-    totals: cartTotals(cart),
+    totals: cartTotals(cart, getProduct),
     count: cart.reduce((s, l) => s + l.qty, 0),
     addToCart, setQty, removeLine, clearCart, toggleWish, openPanel: setPanel, showToast
-  }), [cart, wish, ready, panel, toast, bump, addToCart, setQty, removeLine, clearCart, toggleWish, showToast]);
+  }), [cart, wish, ready, panel, toast, bump, addToCart, setQty, removeLine, clearCart, toggleWish, showToast, getProduct]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

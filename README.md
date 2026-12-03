@@ -43,6 +43,38 @@ Until these are set, the card option says it isn't available and cash on deliver
 
 `PAYMENT_SERVER_TOKEN` is already set in Vercel. It lets this server record payments and must equal the `payment_server_token` row in Supabase's `private.app_secrets` table. Don't share it.
 
+## Sign-in, customer accounts and the admin dashboard
+
+Customers sign in with Google (optional; guest checkout still works). Signed-in customers get **My account** (`/account`): their orders with a progress timeline, saved shoes on every device, and saved delivery details for checkout. The owner gets the **admin dashboard** (`/admin`): orders (confirm, pack, ship, deliver, undo one step, cancel, mark returned, mark cash received, private notes) and products (add, edit, hide, photos, prices and stock).
+
+### 1. Turn on Google sign-in (one time)
+
+1. In [Google Cloud Console](https://console.cloud.google.com/) open **APIs & Services > OAuth consent screen**. Choose **External**, enter the store name and your support email, and publish the app.
+2. Open **APIs & Services > Credentials > Create credentials > OAuth client ID**, type **Web application**:
+   - Authorised JavaScript origins: `https://og-shoeswear.vercel.app`
+   - Authorised redirect URI: `https://ljjbolzrlypthfrcdjtf.supabase.co/auth/v1/callback`
+3. In Supabase open **Authentication > Sign In / Providers > Google**, switch it on, and paste the client ID and client secret from step 2.
+4. In Supabase open **Authentication > URL Configuration**:
+   - Site URL: `https://og-shoeswear.vercel.app`
+   - Redirect URLs: add `https://og-shoeswear.vercel.app/auth/callback` (and `http://localhost:3000/auth/callback` for local testing).
+
+### 2. Make yourself the admin (one time)
+
+Sign in on the site once with your Google account. Then in Supabase **SQL Editor** run, with your Google email:
+
+```sql
+update public.profiles set role = 'admin'
+ where id = (select id from auth.users where email = 'you@example.com');
+```
+
+Reload the site: an **Admin** button appears in the header. Nobody can give themselves this role from the website; the database refuses it.
+
+### How stock works
+
+On the product page in the admin, type the **pairs on your shelf** for each colour and size. The grid also shows **in orders** (ordered but not shipped yet) and **available** (what customers can still buy). Marking an order shipped takes its pairs off the shelf; undoing that, or marking it returned, puts them back. Sizes at or below the low-stock level (2 by default) are listed on the admin overview.
+
+Saving a product updates the shop within seconds. Hidden shoes leave the shop and checkout but keep their page, which says they're no longer available. A shoe's web address locks once it has been on sale so old links keep working.
+
 ## Run locally
 
 ```bash

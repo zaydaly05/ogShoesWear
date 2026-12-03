@@ -1,4 +1,4 @@
-import { getProduct, sizesFor } from "./products";
+import { sizesFor, type Product } from "./products";
 import { STORE } from "./config";
 
 export interface CartLine {
@@ -11,7 +11,8 @@ export interface CartLine {
 export const lineKey = (l: Pick<CartLine, "id" | "ci" | "size">) => `${l.id}|${l.ci}|${l.size}`;
 
 /** Checks a cart sent from the browser against the catalogue. Returns clean lines or an error message. */
-export function validateCart(input: unknown): { lines: CartLine[] } | { error: string } {
+export function validateCart(input: unknown, catalog: Product[]): { lines: CartLine[] } | { error: string } {
+  const getProduct = (id: string) => catalog.find(p => p.id === id && !p.hidden);
   if (!Array.isArray(input) || input.length === 0) return { error: "Your bag is empty." };
   if (input.length > 15) return { error: "That is a lot of different pairs for one order. Split it into two orders, or contact us." };
   const lines: CartLine[] = [];
@@ -31,7 +32,7 @@ export function validateCart(input: unknown): { lines: CartLine[] } | { error: s
   return { lines };
 }
 
-export function cartTotals(lines: CartLine[]) {
+export function cartTotals(lines: CartLine[], getProduct: (id: string) => Product | undefined) {
   const subtotal = lines.reduce((s, l) => s + (getProduct(l.id)?.price ?? 0) * l.qty, 0);
   const shipping = subtotal === 0 || subtotal >= STORE.freeShippingOver ? 0 : STORE.shippingFee;
   return { subtotal, shipping, total: subtotal + shipping };
