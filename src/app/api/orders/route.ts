@@ -1,5 +1,6 @@
 import { validateCart } from "@/lib/cart";
-import { dbEnabled, placeOrder } from "@/lib/db";
+import { dbEnabled, paymentAbandon, paymentAttach, paymentsEnabled, placeOrder } from "@/lib/db";
+import { createIntention, paymobEnabled } from "@/lib/paymob";
 import { GOVERNORATES, normaliseEgyptPhone } from "@/lib/config";
 import { getProduct } from "@/lib/products";
 
@@ -13,7 +14,8 @@ const MESSAGES: Record<string, string> = {
   UNAVAILABLE: "A shoe in your bag is no longer available. Remove it and try again.",
   INVALID_PROMO: "That promo code isn't valid.",
   PROMO_USED_UP: "That promo code has been fully used.",
-  PROMO_MIN_SPEND: "Your bag doesn't reach the minimum spend for that promo code."
+  PROMO_MIN_SPEND: "Your bag doesn't reach the minimum spend for that promo code.",
+  INVALID_METHOD: "Choose how you'd like to pay."
 };
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -27,6 +29,11 @@ export async function POST(req: Request) {
     body = await req.json();
   } catch {
     return Response.json({ error: "We couldn't read your order. Refresh the page and try again." }, { status: 400 });
+  }
+
+  const method = body.method === "card" ? "card" : "cod";
+  if (method === "card" && !(paymobEnabled() && paymentsEnabled())) {
+    return Response.json({ error: "Card payment isn't available right now. Choose cash on delivery, or try again later." }, { status: 503 });
   }
 
   const cart = validateCart(body.items);
@@ -47,13 +54,31 @@ export async function POST(req: Request) {
   if (customer.name.length < 2 || customer.city.length < 2 || customer.address.length < 4 || !(GOVERNORATES as readonly string[]).includes(customer.governorate)) {
     return Response.json({ error: MESSAGES.MISSING_DETAILS }, { status: 400 });
   }
+  if (method === "card" && !customer.email) {
+    return Response.json({ error: "Enter your email so we can send your card receipt.", field: "email" }, { status: 400 });
+  }
   if (customer.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)) {
     return Response.json({ error: "Enter a valid email, or leave it empty.", field: "email" }, { status: 400 });
   }
 
   try {
-    const order = await placeOrder(cart.lines, customer, str(body.promo, 40) || undefined);
-    return Response.json({ order }, { status: 201 });
+    const order = await placeOrder(cart.lines, customer, method, str(body.promo, 40) || undefined);
+    if (method === "cod") return Response.json({ order }, { status: 201 });
+
+    try {
+      const pay = await createIntention({
+        orderNumber: order.order_number,
+        totalEgp: Number(order.total), shippingEgp: Number(order.shipping), discountEgp: Number(order.discount),
+        lines: order.lines.map(l => ({ ...l, price: Number(l.price) })),
+        customer: { ...customer, email: customer.email! }
+      });
+      await paymentAttach(order.order_number, pay.intentionId, pay.gatewayOrderId).catch(e => console.error("payment_attach failed", e));
+      return Response.json({ order: { order_number: order.order_number, total: order.total }, checkoutUrl: pay.checkoutUrl }, { status: 201 });
+    } catch (e) {
+      console.error("Paymob start failed", e instanceof Error ? e.message : e);
+      await paymentAbandon(order.order_number).catch(() => {});
+      return Response.json({ error: "We couldn't open the card payment page. Nothing was charged. Try again, or choose cash on delivery." }, { status: 502 });
+    }
   } catch (e) {
     const msg = e instanceof Error ? e.message : "";
     if (msg.startsWith("OUT_OF_STOCK:")) {

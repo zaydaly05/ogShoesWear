@@ -47,7 +47,7 @@ export async function getStock(productId: string): Promise<StockMap | null> {
   try {
     const rows = await rest<{ sku: string; stock_qty: number; reserved_qty: number }[]>(
       `product_variants?select=sku,stock_qty,reserved_qty&sku=like.${encodeURIComponent(productId.toUpperCase())}-*`,
-      { next: { revalidate: 30, tags: [`stock:${productId}`] } }
+      { next: { revalidate: 30, tags: [`stock:${productId}`, "stock"] } }
     );
     const bySku = new Map(rows.map(r => [r.sku, Math.max(0, r.stock_qty - r.reserved_qty)]));
     const out: StockMap = {};
@@ -62,10 +62,16 @@ export async function getStock(productId: string): Promise<StockMap | null> {
 }
 
 export interface Customer { name: string; phone: string; email?: string; governorate: string; city: string; address: string; notes?: string }
-export interface PlacedOrder { order_number: string; subtotal: number; shipping: number; discount: number; total: number }
+export interface PlacedOrder {
+  order_number: string; subtotal: number; shipping: number; discount: number; total: number;
+  lines: { name: string; desc: string; price: number; qty: number }[];
+}
 
-/** Creates a cash-on-delivery order. Stock is reserved atomically inside the database. */
-export async function placeOrder(lines: CartLine[], customer: Customer, promo?: string): Promise<PlacedOrder> {
+/**
+ * Creates an order and takes the pairs out of stock in one database transaction.
+ * Card orders hold their stock for 60 minutes while the shopper pays.
+ */
+export async function placeOrder(lines: CartLine[], customer: Customer, method: "cod" | "card", promo?: string): Promise<PlacedOrder> {
   const skus = lines.map(l => skuFor(l.id, l.ci, l.size));
   if (skus.some(s => !s)) throw new Error("UNAVAILABLE");
   const list = skus.map(s => `"${s}"`).join(",");
@@ -78,6 +84,40 @@ export async function placeOrder(lines: CartLine[], customer: Customer, promo?: 
   return rest<PlacedOrder>("rpc/place_order", {
     method: "POST",
     cache: "no-store",
-    body: JSON.stringify({ p_items: items, p_customer: customer, p_promo: promo || null })
+    body: JSON.stringify({ p_items: items, p_customer: customer, p_promo: promo || null, p_payment_method: method })
   });
+}
+
+/* ---- Payment functions. These need the private server token, so they only work from this server. ---- */
+
+const TOKEN = process.env.PAYMENT_SERVER_TOKEN;
+export const paymentsEnabled = () => dbEnabled() && Boolean(TOKEN);
+
+const rpc = <T>(fn: string, args: Record<string, unknown>) =>
+  rest<T>(`rpc/${fn}`, { method: "POST", cache: "no-store", body: JSON.stringify({ p_token: TOKEN, ...args }) });
+
+export const paymentAttach = (orderNumber: string, intentionId: string, gatewayOrderId: string | null) =>
+  rpc<null>("payment_attach", { p_order_number: orderNumber, p_intention_id: intentionId, p_gateway_order_id: gatewayOrderId });
+
+export const paymentAbandon = (orderNumber: string) => rpc<boolean>("payment_abandon", { p_order_number: orderNumber });
+
+export interface PaymentResult { result: string; status?: string; order_number?: string }
+export const paymentRecord = (p: {
+  orderNumber: string | null; gatewayOrderId: string | null; txnId: string;
+  success: boolean; pending: boolean; amountCents: number; currency: string;
+}) => rpc<PaymentResult>("payment_record", {
+  p_order_number: p.orderNumber, p_gateway_order_id: p.gatewayOrderId, p_txn_id: p.txnId,
+  p_success: p.success, p_pending: p.pending, p_amount_cents: p.amountCents, p_currency: p.currency
+});
+
+export interface OrderStatus { status: string; payment_method: string; total: number; first_name: string }
+export async function orderStatus(orderNumber: string): Promise<OrderStatus | null> {
+  if (!dbEnabled() || !/^OG-\d{6}-[0-9A-F]{5}$/.test(orderNumber)) return null;
+  try {
+    return await rest<OrderStatus | null>("rpc/order_payment_status", {
+      method: "POST", cache: "no-store", body: JSON.stringify({ p_order_number: orderNumber })
+    });
+  } catch {
+    return null;
+  }
 }

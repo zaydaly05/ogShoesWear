@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import ShoeArt from "./ShoeArt";
 import { Totals } from "./Panels";
@@ -16,7 +15,7 @@ const FIELD_MSG: Record<string, string> = {
   name: "Enter your full name.",
   phone: "Enter an Egyptian mobile number, for example 010 1234 5678.",
   governorate: "Choose your governorate.",
-  email: "Enter a valid email, or leave it empty.",
+  email: "Enter a valid email address.",
   city: "Enter your city.",
   address: "Enter your street, building and floor."
 };
@@ -25,7 +24,6 @@ interface CodOrder { id: string; name: string; phone: string; total: number; wha
 
 export default function CheckoutClient() {
   const { cart, totals, ready, clearCart } = useStore();
-  const cancelled = useSearchParams().get("cancelled") === "1";
   const [method, setMethod] = useState<Method>("cod");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -59,24 +57,6 @@ export default function CheckoutClient() {
     );
   }
 
-  async function payByCard() {
-    setBusy(true);
-    setError("");
-    try {
-      const res = await fetch("/api/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items: cart })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.url) throw new Error(data.error || "We couldn't start the payment. Try again in a moment.");
-      window.location.assign(data.url);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "We couldn't start the payment. Try again in a moment.");
-      setBusy(false);
-    }
-  }
-
   function validate(form: HTMLFormElement) {
     const errs: Record<string, string> = {};
     for (const el of Array.from(form.elements) as HTMLInputElement[]) {
@@ -91,7 +71,7 @@ export default function CheckoutClient() {
     return !first;
   }
 
-  async function placeCod(e: React.FormEvent<HTMLFormElement>) {
+  async function placeOrder(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
     if (busy || !validate(form)) return;
@@ -103,6 +83,7 @@ export default function CheckoutClient() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          method,
           items: cart,
           customer: {
             name: d.name, phone: d.phone, email: d.email, governorate: d.governorate,
@@ -114,6 +95,11 @@ export default function CheckoutClient() {
       if (!res.ok || !data.order) {
         if (data.field) setErrors(x => ({ ...x, [data.field]: data.error }));
         throw new Error(data.error || "We couldn't place your order. Try again in a moment.");
+      }
+      if (data.checkoutUrl) {
+        // Card: go to Paymob's secure page. The bag is cleared once the payment is confirmed.
+        window.location.assign(data.checkoutUrl);
+        return;
       }
       const id: string = data.order.order_number;
       let whatsapp: string | undefined;
@@ -152,7 +138,6 @@ export default function CheckoutClient() {
   return (
     <div className="checkout-page">
       <h1>Check out</h1>
-      {cancelled && <p className="notice">Payment cancelled. Nothing was charged and your bag is saved.</p>}
       <div className="co-layout">
         <div className="co-main">
           <fieldset className="co-methods">
@@ -163,30 +148,17 @@ export default function CheckoutClient() {
             </label>
             <label className="radio-card">
               <input type="radio" name="method" checked={method === "card"} onChange={() => setMethod("card")} />
-              <span><strong>Pay now by card</strong>Visa, Mastercard, Apple Pay or Google Pay. Secure checkout by Stripe.</span>
+              <span><strong>Pay now by card or wallet</strong>Visa, Mastercard, Meeza or mobile wallet, on Paymob&apos;s secure page.</span>
             </label>
           </fieldset>
 
-          {method === "card" ? (
-            <div className="co-card">
-              <p>You&apos;ll enter your delivery address and card details on Stripe&apos;s secure page, then come straight back here.</p>
-              <button className="btn btn-primary btn-block" onClick={payByCard} disabled={busy || !ready}>
-                {busy ? "Opening secure payment…" : `Pay ${formatMoney(totals.total)} securely`}
-              </button>
-              {error && <p className="form-error" role="alert">{error}</p>}
-              <p className="secure-note">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>
-                Payments are encrypted and processed by Stripe. We never see or store your card number.
-              </p>
-            </div>
-          ) : (
-            <form className="co-form" noValidate onSubmit={placeCod}>
+            <form className="co-form" noValidate onSubmit={placeOrder}>
               <fieldset>
                 <legend>Contact</legend>
                 {field("name", "Full name", { autoComplete: "name", minLength: 2 })}
                 <div className="field-row">
                   {field("phone", "Mobile number", { type: "tel", autoComplete: "tel", inputMode: "tel", placeholder: "010 1234 5678" })}
-                  {field("email", "Email", { type: "email", autoComplete: "email" }, true)}
+                  {field("email", "Email", { type: "email", autoComplete: "email" }, method !== "card")}
                 </div>
               </fieldset>
               <fieldset>
@@ -212,11 +184,17 @@ export default function CheckoutClient() {
                 </div>
               </fieldset>
               <button className="btn btn-primary btn-block" type="submit" disabled={!ready || busy}>
-                {busy ? "Placing your order…" : `Place order, pay ${formatMoney(totals.total)} on delivery`}
+                {busy ? (method === "card" ? "Opening secure payment…" : "Placing your order…")
+                  : method === "card" ? `Continue to pay ${formatMoney(totals.total)}` : `Place order, pay ${formatMoney(totals.total)} on delivery`}
               </button>
               {error && <p className="form-error" role="alert">{error}</p>}
+              {method === "card" && (
+                <p className="secure-note">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>
+                  You&apos;ll pay on Paymob&apos;s secure page, then come straight back here. We never see or store your card number.
+                </p>
+              )}
             </form>
-          )}
         </div>
 
         <aside className="co-summary" aria-label="Order summary">

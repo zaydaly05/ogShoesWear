@@ -21,7 +21,7 @@ export function Promises() {
           <li>
             <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="5" y="12" width="38" height="24" rx="4" /><path d="M5 20h38M11 29h8" /></svg>
             <h3>Pay your way</h3>
-            <p>Pay securely by card, Apple Pay or Google Pay through Stripe, or pay in cash when your shoes arrive.</p>
+            <p>Pay by card or mobile wallet through Paymob, or pay in cash when your shoes arrive.</p>
           </li>
           <li>
             <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4 8 10v12c0 10 7 18 16 22 9-4 16-12 16-22V10z" /><path d="m17 24 5 5 9-10" /></svg>

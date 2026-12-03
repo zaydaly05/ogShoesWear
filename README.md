@@ -1,17 +1,18 @@
 # OG Shoeswear
 
-Online shoe store for **Osama Ghanem Shoeswear**, built with Next.js (App Router, TypeScript), Supabase (Postgres) and Stripe. Sells in Egypt, priced in Egyptian pounds (EGP).
+Online shoe store for **Osama Ghanem Shoeswear**, built with Next.js (App Router, TypeScript), Supabase (Postgres) and Paymob. Sells in Egypt, priced in Egyptian pounds (EGP).
 
 ## What's in it
 
 - Home page with a live colourway picker, style tiles, filterable collection, size guide and FAQ
 - A page per shoe (`/shoes/[id]`) with colour and size selection, pre-rendered for speed and SEO
 - Bag and saved shoes, kept in the browser
-- Checkout with two options:
-  - **Pay now by card**: Stripe Checkout (cards, Apple Pay, Google Pay). Prices are always taken from the server, never the browser.
-  - **Cash on delivery** (default): governorate, city and address form with Egyptian mobile validation. Orders are saved in Supabase through the `place_order` database function, which locks stock rows and refuses to oversell.
+- Checkout with two options, using one delivery form:
+  - **Cash on delivery** (default).
+  - **Pay now by card or wallet** through Paymob's hosted page (Visa, Mastercard, Meeza, mobile wallets, depending on the integrations you enable). Amounts always come from the database, never the browser.
+- Every order is saved in Supabase by the `place_order` database function, which locks stock rows and refuses to oversell. Card orders hold their pairs for 60 minutes; unpaid holds are released automatically.
 - Live stock per size on every shoe page (sold-out sizes are disabled), read from Supabase and cached for 30 seconds
-- Stripe webhook at `/api/webhooks/stripe` for paid orders
+- Paymob webhook at `/api/webhooks/paymob` (signature-checked) marks card orders as paid
 - Sitemap, robots.txt, web app manifest, product structured data, security headers
 
 ## Edit the store
@@ -28,14 +29,20 @@ Project `og-shoeswear`. Tables: brands, categories, products, product_colorways,
 - **Orders**: the `orders` and `order_items` tables. Each has a number like `OG-261203-AB12C`.
 - Environment variables: `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (already set in Vercel). If they're missing, the shop still works but shows no live stock, and cash orders are paused.
 
-## Set up Stripe
+## Set up Paymob (card and wallet payments)
 
-1. In the Stripe Dashboard, copy your secret key (Developers > API keys). Use the `sk_test_...` key while testing.
-2. In Vercel, open the project > Settings > Environment Variables and add `STRIPE_SECRET_KEY`.
-3. In Stripe, add a webhook endpoint (Developers > Webhooks) pointing to `https://<your-domain>/api/webhooks/stripe` with the events `checkout.session.completed` and `checkout.session.async_payment_failed`. Copy its signing secret into `STRIPE_WEBHOOK_SECRET` in Vercel.
-4. Set `NEXT_PUBLIC_SITE_URL` to your domain, then redeploy.
+Until these are set, the card option says it isn't available and cash on delivery keeps working.
 
-Test card: `4242 4242 4242 4242`, any future date, any CVC.
+1. Open your Paymob dashboard (accept.paymob.com).
+2. **Settings > Account info**: copy the **Secret key**, **Public key** and **HMAC** value.
+3. **Developers > Payment integrations**: note the **Integration ID** of each method to offer (online card, mobile wallet, ...). Start with the **test** integrations.
+4. For each integration, set the **Transaction processed callback** to `https://og-shoeswear.vercel.app/api/webhooks/paymob` and the **Transaction response callback** to `https://og-shoeswear.vercel.app/checkout/complete`.
+5. In Vercel, open the project > Settings > Environment Variables and add, as *Sensitive*:
+   `PAYMOB_SECRET_KEY`, `PAYMOB_PUBLIC_KEY`, `PAYMOB_HMAC_SECRET`, and `PAYMOB_INTEGRATION_IDS` (comma-separated, e.g. `4512345,4512346`).
+6. Redeploy. Pay with a test card, then check that the order in Supabase turned from `pending_payment` to `confirmed`.
+7. When you're ready to take real money, switch to the live keys and live integration IDs and redeploy.
+
+`PAYMENT_SERVER_TOKEN` is already set in Vercel. It lets this server record payments and must equal the `payment_server_token` row in Supabase's `private.app_secrets` table. Don't share it.
 
 ## Run locally
 

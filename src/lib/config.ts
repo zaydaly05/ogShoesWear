@@ -2,7 +2,7 @@
 export const STORE = {
   name: "Osama Ghanem Shoeswear",
   shortName: "OG Shoeswear",
-  /** ISO currency code used for prices and Stripe payments, e.g. "usd", "egp", "sar", "aed", "jod" */
+  /** ISO currency code for prices. Paymob Egypt charges in EGP. */
   currency: "egp",
   locale: "en-EG",
   country: "EG",
@@ -10,7 +10,7 @@ export const STORE = {
   freeShippingOver: 3000,
   /** Delivery fee in whole currency units when under the threshold */
   shippingFee: 75,
-  /** Countries Stripe will accept delivery addresses for (ISO 3166-1 alpha-2) */
+  /** Countries we deliver to (ISO 3166-1 alpha-2) */
   shippingCountries: ["EG"] as const,
   /** WhatsApp number with country code and no "+", e.g. "201001234567". Enables WhatsApp for cash orders. */
   whatsapp: "",
