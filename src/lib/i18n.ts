@@ -38,6 +38,7 @@ const en = {
   footer: {
     tagline: "Sneakers and everyday shoes, delivered.", shop: "Shop", help: "Help", follow: "Follow",
     deliveryReturns: "Delivery, returns and payment", about: "About us", account: "My account", email: "Email us",
+    legalNav: "Policies", returns: "Returns and refunds", privacy: "Privacy policy", terms: "Terms and conditions",
     legal: (year: number, name: string) => `© ${year} ${name}. All rights reserved. Card and wallet payments are processed securely by Kashier.`
   },
   cat: { all: "All shoes", lifestyle: "Lifestyle", running: "Running", basketball: "Basketball", kids: "Kids", sale: "Sale" } as Record<string, string>,
@@ -84,7 +85,7 @@ const en = {
   faq: {
     title: "Questions", pageTitle: "Help and questions",
     items: (email: string) => [
-      { q: "How long does delivery take?", a: "We deliver to all 27 governorates in Egypt. Orders ship within 24 hours on working days and most arrive in 2 to 4 working days. We'll call or message you before the courier comes." },
+      { q: "How long does delivery take?", a: "We deliver to all 27 governorates in Egypt. Orders ship within 24 hours on working days and most arrive in 2 to 4 working days. The delivery fee depends on your governorate and is shown at checkout before you order. We'll call or message you before the courier comes." },
       { q: "How do I pay?", a: "Choose cash on delivery and pay the courier when your shoes arrive, or pay by card at checkout. All prices are in Egyptian pounds (EGP)." },
       { q: "Can I return or exchange a pair?", a: "Yes. Send shoes back unworn, in their original box, within 14 days of delivery. We'll exchange the size or refund you in full." },
       { q: "Are the shoes true to size?", a: "Yes. If you're between sizes, take the larger one.", link: { href: "/size-guide", label: "Open the size guide" } },
@@ -130,6 +131,7 @@ const en = {
     close: (title: string) => `Close ${title.toLowerCase()}`, line: (colour: string, size: number) => `${colour}, EU ${size}`,
     savedEmpty: "Tap the heart on any shoe to save it here.",
     subtotal: "Subtotal", delivery: "Delivery", free: "Free", discount: "Discount", total: "Total",
+    deliveryFrom: (amount: string) => `From ${amount}, set at checkout`, discountCode: (code: string) => `Discount (${code})`,
     added: (n: string) => `Added ${n} to your bag`, removed: (n: string) => `Removed ${n} from your bag`,
     wished: (n: string) => `Saved ${n}`, unwished: (n: string) => `Removed ${n} from saved shoes`
   },
@@ -163,7 +165,13 @@ const en = {
     placed: "Order placed.", thanks: (name: string) => `Thanks, ${name}.`, number: "Your order number is",
     callYou: (phone: string, total: string) => `We'll call or message ${phone} to confirm before it ships. Pay the courier ${total} in cash when it arrives.`,
     whatsapp: "Send order on WhatsApp", track: "Track this order", keepShopping: "Keep shopping",
-    waOrder: (id: string) => `Order ${id} (cash on delivery)`, waTotal: (t: string) => `Total: ${t}`
+    waOrder: (id: string) => `Order ${id} (cash on delivery)`, waTotal: (t: string) => `Total: ${t}`,
+    chooseGovFirst: "Choose your governorate", placeOrder: "Place order", continuePay: "Continue to payment",
+    promoLabel: "Promo code", promoApply: "Apply", promoChecking: "Checking…", promoRemove: "Remove code",
+    promoEmpty: "Enter a promo code.", promoOff: "Promo codes can't be checked right now. Try again in a moment.",
+    promoApplied: (code: string) => `${code} is applied.`,
+    promoMin: (code: string, amount: string) => `Add ${amount} more to your bag to use ${code}.`,
+    agree: { start: "By placing your order you agree to our ", terms: "terms", and: " and ", returns: "returns policy", end: "." }
   },
   complete: {
     unconfirmedTitle: "We couldn't confirm this payment",
@@ -229,6 +237,7 @@ const en = {
     INVALID_PROMO: "That promo code isn't valid.",
     PROMO_USED_UP: "That promo code has been fully used.",
     PROMO_MIN_SPEND: "Your bag doesn't reach the minimum spend for that promo code.",
+    PROMO_ALREADY_USED: "You've already used that promo code.",
     INVALID_METHOD: "Choose how you'd like to pay.",
     offline: "Ordering is offline for a moment. Please try again shortly.",
     unreadable: "We couldn't read your order. Refresh the page and try again.",
@@ -276,6 +285,7 @@ const ar: Dict = {
   footer: {
     tagline: "سنيكرز وأحذية يومية، توصل لحد بابك.", shop: "تسوّق", help: "المساعدة", follow: "تابعنا",
     deliveryReturns: "التوصيل والإرجاع والدفع", about: "من نحن", account: "حسابي", email: "راسلنا",
+    legalNav: "السياسات", returns: "الإرجاع والاسترداد", privacy: "سياسة الخصوصية", terms: "الشروط والأحكام",
     legal: (year, name) => `© ${year} ${name}. جميع الحقوق محفوظة. تتم مدفوعات البطاقات والمحافظ بأمان عبر Kashier.`
   },
   cat: { all: "كل الأحذية", lifestyle: "كاجوال", running: "جري", basketball: "كرة سلة", kids: "أطفال", sale: "تخفيضات" },
@@ -322,7 +332,7 @@ const ar: Dict = {
   faq: {
     title: "أسئلة شائعة", pageTitle: "المساعدة والأسئلة",
     items: (email) => [
-      { q: "التوصيل بياخد قد إيه؟", a: "بنوصّل لكل محافظات مصر الـ27. بنشحن خلال 24 ساعة في أيام العمل، وأغلب الطلبات توصل خلال 2 إلى 4 أيام عمل. هنتصل بيك أو نبعتلك رسالة قبل ما المندوب يوصل." },
+      { q: "التوصيل بياخد قد إيه؟", a: "بنوصّل لكل محافظات مصر الـ27. بنشحن خلال 24 ساعة في أيام العمل، وأغلب الطلبات توصل خلال 2 إلى 4 أيام عمل. رسوم التوصيل حسب محافظتك وبتظهر عند إتمام الطلب قبل ما تأكده. هنتصل بيك أو نبعتلك رسالة قبل ما المندوب يوصل." },
       { q: "أدفع إزاي؟", a: "اختار الدفع عند الاستلام وادفع للمندوب لما يوصل طلبك، أو ادفع بالبطاقة وأنت بتطلب. كل الأسعار بالجنيه المصري." },
       { q: "أقدر أرجّع أو أبدّل؟", a: "أيوه. رجّع الحذاء بدون استخدام وفي علبته الأصلية خلال 14 يومًا من الاستلام، وهنبدّل المقاس أو نرجّعلك فلوسك كاملة." },
       { q: "المقاسات مضبوطة؟", a: "أيوه. لو مقاسك بين مقاسين، اختار الأكبر.", link: { href: "/size-guide", label: "افتح دليل المقاسات" } },
@@ -368,6 +378,7 @@ const ar: Dict = {
     close: (title) => `أغلق ${title}`, line: (colour, size) => `${colour}، مقاس ${size}`,
     savedEmpty: "اضغط على القلب في أي حذاء علشان تحفظه هنا.",
     subtotal: "المجموع الفرعي", delivery: "التوصيل", free: "مجاني", discount: "الخصم", total: "الإجمالي",
+    deliveryFrom: (amount) => `من ${amount}، يتحدد عند إتمام الطلب`, discountCode: (code) => `الخصم (${code})`,
     added: (n) => `تمت إضافة ${n} إلى حقيبتك`, removed: (n) => `تم حذف ${n} من حقيبتك`,
     wished: (n) => `تم حفظ ${n}`, unwished: (n) => `تم حذف ${n} من المحفوظات`
   },
@@ -401,7 +412,13 @@ const ar: Dict = {
     placed: "تم الطلب.", thanks: (name) => `شكرًا يا ${name}.`, number: "رقم طلبك",
     callYou: (phone, total) => `هنتصل أو نبعت رسالة على ${phone} للتأكيد قبل الشحن. ادفع للمندوب ${total} نقدًا عند الاستلام.`,
     whatsapp: "ابعت الطلب على واتساب", track: "تابع الطلب", keepShopping: "كمّل تسوّق",
-    waOrder: (id) => `طلب ${id} (الدفع عند الاستلام)`, waTotal: (t) => `الإجمالي: ${t}`
+    waOrder: (id) => `طلب ${id} (الدفع عند الاستلام)`, waTotal: (t) => `الإجمالي: ${t}`,
+    chooseGovFirst: "اختر محافظتك", placeOrder: "أكّد الطلب", continuePay: "كمّل للدفع",
+    promoLabel: "كود الخصم", promoApply: "تطبيق", promoChecking: "جاري التحقق…", promoRemove: "إزالة الكود",
+    promoEmpty: "اكتب كود الخصم.", promoOff: "مش قادرين نتحقق من أكواد الخصم دلوقتي. جرّب تاني بعد شوية.",
+    promoApplied: (code) => `تم تطبيق ${code}.`,
+    promoMin: (code, amount) => `أضف ${amount} كمان لحقيبتك علشان تستخدم ${code}.`,
+    agree: { start: "بتأكيد طلبك أنت موافق على ", terms: "الشروط والأحكام", and: " و", returns: "سياسة الإرجاع", end: "." }
   },
   complete: {
     unconfirmedTitle: "مقدرناش نتأكد من عملية الدفع",
@@ -467,6 +484,7 @@ const ar: Dict = {
     INVALID_PROMO: "كود الخصم ده غير صالح.",
     PROMO_USED_UP: "كود الخصم ده استُخدم بالكامل.",
     PROMO_MIN_SPEND: "حقيبتك لم تصل للحد الأدنى لكود الخصم ده.",
+    PROMO_ALREADY_USED: "أنت استخدمت كود الخصم ده قبل كده.",
     INVALID_METHOD: "اختار طريقة الدفع.",
     offline: "الطلب متوقف لحظات. جرّب تاني بعد شوية.",
     unreadable: "مقدرناش نقرأ طلبك. حدّث الصفحة وجرّب تاني.",

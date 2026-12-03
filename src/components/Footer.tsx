@@ -31,6 +31,14 @@ export default async function Footer() {
             <li><a href={`mailto:${STORE.email}`}>{f.email}</a></li>
           </ul>
         </nav>
+        <nav aria-label={f.legalNav}>
+          <h3>{f.legalNav}</h3>
+          <ul>
+            <li><Link href="/returns">{f.returns}</Link></li>
+            <li><Link href="/privacy">{f.privacy}</Link></li>
+            <li><Link href="/terms">{f.terms}</Link></li>
+          </ul>
+        </nav>
         <nav aria-label={f.follow}>
           <h3>{f.follow}</h3>
           <ul>

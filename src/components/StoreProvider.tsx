@@ -6,7 +6,7 @@ import { useAuth } from "./AuthProvider";
 import { useI18n } from "./I18nProvider";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { STORE } from "@/lib/config";
-import { cartTotals, lineKey, type CartLine } from "@/lib/cart";
+import { cartSubtotal, lineKey, type CartLine } from "@/lib/cart";
 
 type Panel = "cart" | "wish" | "search" | null;
 
@@ -14,7 +14,7 @@ interface StoreState {
   cart: CartLine[];
   wish: string[];
   ready: boolean;
-  totals: { subtotal: number; shipping: number; total: number };
+  totals: { subtotal: number };
   count: number;
   panel: Panel;
   toast: string;
@@ -144,7 +144,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<StoreState>(() => ({
     cart, wish, ready, panel, toast, bump,
-    totals: cartTotals(cart, getProduct),
+    totals: { subtotal: cartSubtotal(cart, getProduct) },
     count: cart.reduce((s, l) => s + l.qty, 0),
     addToCart, setQty, removeLine, clearCart, toggleWish, openPanel: setPanel, showToast
   }), [cart, wish, ready, panel, toast, bump, addToCart, setQty, removeLine, clearCart, toggleWish, showToast, getProduct]);

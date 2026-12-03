@@ -7,7 +7,3 @@ const money = new Intl.NumberFormat(STORE.locale, {
 });
 
 export const formatMoney = (n: number) => money.format(n);
-
-export function shippingFor(subtotal: number) {
-  return subtotal === 0 || subtotal >= STORE.freeShippingOver ? 0 : STORE.shippingFee;
-}

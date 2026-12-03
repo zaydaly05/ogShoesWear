@@ -15,12 +15,12 @@ import { useI18n } from "./I18nProvider";
 import { lineKey } from "@/lib/cart";
 import { STORE } from "@/lib/config";
 
-export default function Panels() {
+export default function Panels({ minFee }: { minFee?: number }) {
   const { panel, openPanel, toast } = useStore();
   const close = () => openPanel(null);
   return (
     <>
-      <CartDrawer open={panel === "cart"} onClose={close} />
+      <CartDrawer open={panel === "cart"} onClose={close} minFee={minFee} />
       <WishDrawer open={panel === "wish"} onClose={close} />
       <SearchDialog open={panel === "search"} onClose={close} />
       <div className={`toast${toast ? " show" : ""}`} role="status" aria-live="polite">{toast}</div>
@@ -28,20 +28,34 @@ export default function Panels() {
   );
 }
 
-export function Totals() {
+/**
+ * Order totals. In the bag, delivery isn't known yet (it depends on the governorate),
+ * so it shows the lowest fee. At checkout, pass the worked-out totals.
+ */
+export function Totals({ minFee, checkout }: {
+  minFee?: number;
+  checkout?: { shipping: number | null; discount: number; total: number; code?: string };
+}) {
   const { totals } = useStore();
   const { t, money: formatMoney } = useI18n();
   const b = t.bag;
+  const free = totals.subtotal >= STORE.freeShippingOver;
+  let delivery: string;
+  if (checkout) delivery = checkout.shipping === null ? t.checkout.chooseGovFirst : checkout.shipping ? formatMoney(checkout.shipping) : b.free;
+  else delivery = free ? b.free : b.deliveryFrom(formatMoney(minFee ?? STORE.shippingFee));
   return (
     <dl className="totals">
       <div><dt>{b.subtotal}</dt><dd>{formatMoney(totals.subtotal)}</dd></div>
-      <div><dt>{b.delivery}</dt><dd>{totals.shipping ? formatMoney(totals.shipping) : b.free}</dd></div>
-      <div className="grand"><dt>{b.total}</dt><dd>{formatMoney(totals.total)}</dd></div>
+      <div><dt>{b.delivery}</dt><dd className={checkout?.shipping === null || (!checkout && !free) ? "muted" : undefined}>{delivery}</dd></div>
+      {checkout && checkout.discount > 0 && (
+        <div className="discount"><dt>{checkout.code ? b.discountCode(checkout.code) : b.discount}</dt><dd dir="ltr">−{formatMoney(checkout.discount)}</dd></div>
+      )}
+      {checkout && <div className="grand"><dt>{b.total}</dt><dd>{formatMoney(checkout.total)}</dd></div>}
     </dl>
   );
 }
 
-function CartDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
+function CartDrawer({ open, onClose, minFee }: { open: boolean; onClose: () => void; minFee?: number }) {
   const { cart, totals, setQty, removeLine } = useStore();
   const { get: getProduct } = useCatalog();
   const router = useRouter();
@@ -54,7 +68,7 @@ function CartDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Drawer open={open} onClose={onClose} title={b.title} closeLabel={b.close(b.title)} footer={!empty && (
       <div className="drawer-foot">
-        <Totals />
+        <Totals minFee={minFee} />
         <button className="btn btn-primary btn-block" onClick={() => { onClose(); router.push(user ? "/checkout" : "/login?next=%2Fcheckout"); }}>
           {user ? b.checkout : b.signInCheckout}
         </button>

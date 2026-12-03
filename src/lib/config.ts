@@ -8,7 +8,7 @@ export const STORE = {
   country: "EG",
   /** Order subtotal (in whole currency units) that unlocks free delivery */
   freeShippingOver: 3000,
-  /** Delivery fee in whole currency units when under the threshold */
+  /** Delivery fee used only if the per-governorate fees can't be loaded (they're set in Admin > Delivery fees) */
   shippingFee: 75,
   /** Countries we deliver to (ISO 3166-1 alpha-2) */
   shippingCountries: ["EG"] as const,

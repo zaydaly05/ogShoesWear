@@ -14,6 +14,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <li><Link href="/admin/orders">Orders</Link></li>
           <li><Link href="/admin/products">Products</Link></li>
           <li><Link href="/admin/products/new">Add a shoe</Link></li>
+          <li><Link href="/admin/promos">Promo codes</Link></li>
+          <li><Link href="/admin/delivery">Delivery fees</Link></li>
         </ul>
       </nav>
       <div className="admin-body">{children}</div>

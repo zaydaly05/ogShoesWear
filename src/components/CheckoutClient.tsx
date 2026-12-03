@@ -9,14 +9,15 @@ import { useCatalog } from "./CatalogProvider";
 import { useAuth } from "./AuthProvider";
 import { useI18n } from "./I18nProvider";
 import { supabaseBrowser } from "@/lib/supabase/browser";
-import { lineKey } from "@/lib/cart";
+import { checkoutTotals, lineKey, type Promo } from "@/lib/cart";
+import { checkPromo } from "@/app/checkout/actions";
 import { GOVERNORATES, STORE, normaliseEgyptPhone } from "@/lib/config";
 
 type Method = "card" | "cod";
 
 interface CodOrder { id: string; name: string; phone: string; total: number; whatsapp?: string }
 
-export default function CheckoutClient() {
+export default function CheckoutClient({ rates }: { rates: Record<string, number> }) {
   const { cart, totals, ready, clearCart } = useStore();
   const { get: getProduct } = useCatalog();
   const { user } = useAuth();
@@ -25,6 +26,12 @@ export default function CheckoutClient() {
   const FIELD_MSG = c.fields;
   const formRef = useRef<HTMLFormElement>(null);
   const [saveDetails, setSaveDetails] = useState(true);
+  const [govSel, setGov] = useState("");
+  const [promo, setPromo] = useState<Promo | null>(null);
+  const [promoInput, setPromoInput] = useState("");
+  const [promoBusy, setPromoBusy] = useState(false);
+  const [promoError, setPromoError] = useState("");
+  const sums = checkoutTotals(totals.subtotal, govSel && govSel in rates ? rates[govSel] : null, promo);
   const unavailable = cart.filter(l => getProduct(l.id)?.hidden).map(l => getProduct(l.id)!.name);
 
   // Signed in: fill in the saved name, phone and address (only fields still empty).
@@ -46,6 +53,8 @@ export default function CheckoutClient() {
         const el = form.elements.namedItem(k) as HTMLInputElement | HTMLSelectElement | null;
         if (el && v && !el.value) el.value = v;
       }
+      const g = form.elements.namedItem("governorate") as HTMLSelectElement | null;
+      if (g?.value) setGov(g.value);
     });
   }, [user]);
 
@@ -93,6 +102,17 @@ export default function CheckoutClient() {
     );
   }
 
+  async function applyPromo(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (promoBusy) return;
+    if (!promoInput.trim()) { setPromoError(c.promoEmpty); return; }
+    setPromoBusy(true);
+    const res = await checkPromo(promoInput).catch(() => ({ error: c.promoOff }));
+    setPromoBusy(false);
+    if ("promo" in res) { setPromo(res.promo); setPromoError(""); }
+    else setPromoError(res.error);
+  }
+
   function validate(form: HTMLFormElement) {
     const errs: Record<string, string> = {};
     for (const el of Array.from(form.elements) as HTMLInputElement[]) {
@@ -125,6 +145,7 @@ export default function CheckoutClient() {
         body: JSON.stringify({
           method,
           items: cart,
+          promo: promo && sums.promoOk ? promo.code : undefined,
           customer: {
             name: d.name, phone: d.phone, email: d.email, governorate: d.governorate,
             city: d.city, address: [d.address, d.area].filter(Boolean).join(", "), notes: d.notes
@@ -213,9 +234,9 @@ export default function CheckoutClient() {
                   <label htmlFor="co-governorate">{c.governorate}</label>
                   <select id="co-governorate" name="governorate" required defaultValue="" autoComplete="address-level1"
                     aria-invalid={!!errors.governorate} aria-describedby={errors.governorate ? "err-governorate" : undefined}
-                    onChange={() => errors.governorate && setErrors(x => ({ ...x, governorate: "" }))}>
+                    onChange={e => { setGov(e.target.value); if (errors.governorate) setErrors(x => ({ ...x, governorate: "" })); }}>
                     <option value="" disabled>{c.chooseGov}</option>
-                    {GOVERNORATES.map(g => <option key={g} value={g}>{gov(g)}</option>)}
+                    {GOVERNORATES.map(g => <option key={g} value={g}>{gov(g)}{g in rates && totals.subtotal < STORE.freeShippingOver ? ` (${formatMoney(rates[g])})` : ""}</option>)}
                   </select>
                   {errors.governorate && <p className="field-error" id="err-governorate">{errors.governorate}</p>}
                 </div>
@@ -236,9 +257,13 @@ export default function CheckoutClient() {
                 </label>
               ) : null}
               {user?.email && <p className="fine-print">{c.signedInAs(user.email)}</p>}
+              <p className="fine-print">
+                {c.agree.start}<Link href="/terms" target="_blank">{c.agree.terms}</Link>{c.agree.and}<Link href="/returns" target="_blank">{c.agree.returns}</Link>{c.agree.end}
+              </p>
               <button className="btn btn-primary btn-block" type="submit" disabled={!ready || busy}>
                 {busy ? (method === "card" ? c.busyCard : c.busyCod)
-                  : method === "card" ? c.submitCard(formatMoney(totals.total)) : c.submitCod(formatMoney(totals.total))}
+                  : sums.shipping === null ? (method === "card" ? c.continuePay : c.placeOrder)
+                  : method === "card" ? c.submitCard(formatMoney(sums.total)) : c.submitCod(formatMoney(sums.total))}
               </button>
               {error && <p className="form-error" role="alert">{error}</p>}
               {method === "card" && (
@@ -265,7 +290,27 @@ export default function CheckoutClient() {
               );
             })}
           </ul>
-          <Totals />
+          <form className="promo-form" noValidate onSubmit={applyPromo}>
+            {promo ? (
+              <div className="promo-applied" role="status">
+                <span><strong dir="ltr">{promo.code}</strong>{" "}
+                  {sums.promoOk ? c.promoApplied(promo.code) : c.promoMin(promo.code, formatMoney(promo.minSpend - totals.subtotal))}</span>
+                <button type="button" className="link-btn" onClick={() => { setPromo(null); setPromoInput(""); }}>{c.promoRemove}</button>
+              </div>
+            ) : (
+              <>
+                <label htmlFor="co-promo">{c.promoLabel}</label>
+                <div className="promo-row">
+                  <input id="co-promo" value={promoInput} dir="ltr" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={20}
+                    aria-invalid={!!promoError} aria-describedby={promoError ? "err-promo" : undefined}
+                    onChange={e => { setPromoInput(e.target.value.toUpperCase()); setPromoError(""); }} />
+                  <button className="btn btn-ghost btn-small" type="submit" disabled={promoBusy}>{promoBusy ? c.promoChecking : c.promoApply}</button>
+                </div>
+                {promoError && <p className="field-error" id="err-promo">{promoError}</p>}
+              </>
+            )}
+          </form>
+          <Totals checkout={{ shipping: sums.shipping, discount: sums.discount, total: sums.total, code: promo?.code }} />
         </aside>
       </div>
     </div>

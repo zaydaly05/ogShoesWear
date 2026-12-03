@@ -5,6 +5,7 @@ import { StoreProvider } from "@/components/StoreProvider";
 import { CatalogProvider } from "@/components/CatalogProvider";
 import { AuthProvider } from "@/components/AuthProvider";
 import { getAllProducts } from "@/lib/catalog";
+import { getShippingRates } from "@/lib/shipping";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import Panels from "@/components/Panels";
@@ -52,7 +53,8 @@ const orgLd = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [{ t, locale, dir, money }, theme] = await Promise.all([getI18n(), getTheme()]);
-  const products = await getAllProducts(locale);
+  const [products, rates] = await Promise.all([getAllProducts(locale), getShippingRates()]);
+  const minFee = Math.min(...Object.values(rates));
   return (
     <html lang={locale} dir={dir} data-theme={theme ?? undefined} className={`${font.variable} ${arabic.variable}`} suppressHydrationWarning>
       <body>
@@ -68,7 +70,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <Header />
           <main id="main"><PageTransition>{children}</PageTransition></main>
           <Footer />
-          <Panels />
+          <Panels minFee={minFee} />
         </StoreProvider>
         </AuthProvider>
         </CatalogProvider>

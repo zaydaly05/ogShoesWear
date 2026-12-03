@@ -33,8 +33,25 @@ export function validateCart(input: unknown, catalog: Product[], E: Dict["errors
   return { lines };
 }
 
-export function cartTotals(lines: CartLine[], getProduct: (id: string) => Product | undefined) {
-  const subtotal = lines.reduce((s, l) => s + (getProduct(l.id)?.price ?? 0) * l.qty, 0);
-  const shipping = subtotal === 0 || subtotal >= STORE.freeShippingOver ? 0 : STORE.shippingFee;
-  return { subtotal, shipping, total: subtotal + shipping };
+export interface Promo { code: string; type: "percent" | "fixed" | "free_shipping"; value: number; minSpend: number }
+
+/** Bag subtotal. Delivery depends on the governorate, so it is worked out at checkout. */
+export function cartSubtotal(lines: CartLine[], getProduct: (id: string) => Product | undefined) {
+  return lines.reduce((s, l) => s + (getProduct(l.id)?.price ?? 0) * l.qty, 0);
+}
+
+/**
+ * Checkout totals, worked out the same way as the place_order database function
+ * (which has the final say). shipping is null until a governorate is chosen.
+ */
+export function checkoutTotals(subtotal: number, fee: number | null, promo: Promo | null) {
+  const shipping = fee === null ? null : subtotal >= STORE.freeShippingOver ? 0 : fee;
+  const promoOk = !!promo && subtotal >= promo.minSpend;
+  let discount = 0;
+  if (promo && promoOk) {
+    if (promo.type === "percent") discount = Math.round(subtotal * Math.min(promo.value, 100)) / 100;
+    else if (promo.type === "fixed") discount = Math.min(promo.value, subtotal);
+    else discount = shipping ?? 0;
+  }
+  return { subtotal, shipping, discount, promoOk, total: subtotal - discount + (shipping ?? 0) };
 }

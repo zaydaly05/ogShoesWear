@@ -17,7 +17,9 @@ Online shoe store for **Osama Ghanem Shoeswear**, built with Next.js (App Router
 
 ## Edit the store
 
-- `src/lib/config.ts`: currency, delivery fee and free-delivery threshold, shipping countries, WhatsApp number, contact links
+- `src/lib/config.ts`: currency, free-delivery threshold, shipping countries, WhatsApp number, contact links
+- Delivery fees per governorate and promo codes: in the admin (see below)
+- Returns, privacy and terms pages: `src/lib/policies.ts` (English and Arabic). Read them through and change anything that doesn't match how you work, such as refund times.
 - `src/lib/products.ts`: products, prices, sale prices (`compareAt`), colourways, sizes. Add `image: "/products/photo.jpg"` to a colourway (file in `public/products/`) to use a real photo.
 
 ## Database (Supabase)
@@ -25,7 +27,8 @@ Online shoe store for **Osama Ghanem Shoeswear**, built with Next.js (App Router
 Project `og-shoeswear`. Tables: brands, categories, products, product_colorways, product_variants (one row per colour and EU size, SKU like `OG-ONE-HIGH-ORIG-42`), orders, order_items, payments, shipments, returns, reviews, promotions, profiles, addresses, carts, wishlists, audit_logs and store_settings. Row level security is on for every table.
 
 - **Stock**: edit `stock_qty` on `product_variants` in the Supabase table editor. The seeded numbers are placeholders.
-- **Delivery fee and free-delivery threshold** for orders: `store_settings` (defaults EGP 75 and EGP 3,000). Keep `src/lib/config.ts` in step so the site shows the same numbers.
+- **Delivery fees**: `shipping_rates`, one fee per governorate, edited in **Admin > Delivery fees**. The free-delivery threshold (EGP 3,000) is in `store_settings`; keep `freeShippingOver` in `src/lib/config.ts` the same so the site shows the right number.
+- **Promo codes**: `promotions`, created in **Admin > Promo codes**.
 - **Orders**: the `orders` and `order_items` tables. Each has a number like `OG-261203-AB12C`.
 - Environment variables: `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (already set in Vercel). If they're missing, the shop still works but shows no live stock, and cash orders are paused.
 
@@ -74,6 +77,14 @@ Reload the site: an **Admin** button appears in the header. Nobody can give them
 On the product page in the admin, type the **pairs on your shelf** for each colour and size. The grid also shows **in orders** (ordered but not shipped yet) and **available** (what customers can still buy). Marking an order shipped takes its pairs off the shelf; undoing that, or marking it returned, puts them back. Sizes at or below the low-stock level (2 by default) are listed on the admin overview.
 
 Saving a product updates the shop within seconds. Hidden shoes leave the shop and checkout but keep their page, which says they're no longer available. A shoe's web address locks once it has been on sale so old links keep working.
+
+### Promo codes
+
+**Admin > Promo codes** creates a code such as `OG10`: percent off, an amount off in EGP, or free delivery, with an optional minimum bag total, total number of uses, last day, and one use per customer. Switch a code off at any time. Customers type the code in the order summary at checkout and see the discount before ordering; the database checks it again when the order is placed, so an expired or used-up code can't slip through. One code per order.
+
+### Delivery fees
+
+**Admin > Delivery fees** sets what each of the 27 governorates pays, with a box to set a whole zone at once. The starting fees are estimates (Cairo and Giza EGP 60, Alexandria and Qalyubia 70, Delta and Canal 75, North Upper Egypt 85, South Upper Egypt 100, Red Sea, New Valley, Matrouh and Sinai 120): change them to match your courier's prices. Checkout shows the fee for the chosen governorate, and orders over EGP 3,000 still ship free.
 
 ## Languages, themes and motion
 
