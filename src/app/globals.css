@@ -1383,3 +1383,22 @@ a.stat:hover { background: var(--cyan-pale); }
 .stock-preview h3 { font-size: var(--step-0); }
 .stock-changes th .fine-print { display: block; font-weight: 400; }
 .stock-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+
+/* Store credit at checkout */
+.co-covered { margin: 0 0 .75rem; padding: .6rem .8rem; border-radius: var(--radius-sm); background: var(--cyan-pale); color: var(--ink); font-weight: 600; font-size: var(--step--1); }
+.co-methods:disabled .radio-card { opacity: .55; }
+.my-credits { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: .3rem; font-size: var(--step--1); }
+.my-credits li { display: flex; justify-content: space-between; gap: .5rem; align-items: baseline; }
+.wa-buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0; }
+.gift-done { margin-top: .75rem; }
+.gift-code { font-size: var(--step-2); font-weight: 800; letter-spacing: .06em; margin: .25rem 0; }
+.row-actions { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.credit-list { list-style: none; padding: 0; margin: 0 0 .5rem; display: grid; gap: .5rem; }
+.credit-list li { display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: baseline; }
+.credit-code { font-size: var(--step-1); letter-spacing: .05em; }
+
+/* Size advice from reviews */
+.pd-fit { display: flex; gap: .5rem; align-items: flex-start; margin: 0 0 .6rem; padding: .55rem .75rem; border-radius: var(--radius-sm);
+  background: var(--cyan-pale); color: var(--ink); font-size: var(--step--1); font-weight: 600; line-height: 1.4; }
+.pd-fit svg { flex: none; width: 1.1rem; height: 1.1rem; margin-top: .1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.pd-fit a { font-weight: 400; color: inherit; }

@@ -150,6 +150,18 @@ The site publishes a product feed at `https://og-shoeswear.vercel.app/feeds/goog
 
 Google reviews products within a few days. Real photos are approved more easily than the drawn shoes, so add photos to each colour in the admin.
 
+### Confirming cash orders on WhatsApp
+
+A new cash order shows **Confirm on WhatsApp** on its admin page. The button opens WhatsApp on your phone or computer with the order written out (shoes, cash to pay, address) and asks the customer to reply 1 to confirm or 2 to cancel. It's in Arabic when the customer wrote their name or address in Arabic, with an English button next to it. Once an order is shipped, the same panel sends "it's on the way" with the courier and tracking number. It's sent from your own WhatsApp, so there's no account or monthly fee, and each tap is noted on the order's history.
+
+### Store credit and gift cards
+
+When you log a return, choose **Store credit code** under "Refund as" to give the customer a code instead of cash. Under **Admin > Store credit** you can also create gift cards, see what's left on every code, switch a code off, and send any code on WhatsApp. Customers type the code at checkout under "Gift card or store credit"; it pays for shoes and delivery, and what they don't spend stays on the code. Codes linked to a customer also show in their account and at checkout. If an order paid with credit is cancelled or refused at the door, the credit goes back on the code. Run `supabase/migrations/20261213_store_credit_whatsapp.sql` once (already done on the live store).
+
+### Size advice
+
+Once at least 3 reviews of a shoe say how it fits and 60% or more agree, the size picker shows the advice, e.g. "Most buyers say this runs small. Consider one size up."
+
 ### Packing slips and the sales spreadsheet
 
 - On any order, **Packing slip** opens a printable page for the box: customer, phone and address in large type, what the courier collects (or "Paid. Collect nothing"), a tick box per item, and a returns note in English and Arabic. Press **Print slip**.

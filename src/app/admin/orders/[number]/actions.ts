@@ -68,12 +68,14 @@ export async function logReturn(_prev: ActionState, form: FormData): Promise<Act
   const { error } = await supabase.rpc("admin_log_return", {
     p: {
       order: number, item: String(form.get("item") ?? ""), qty, type, reason, note: other || null, refund,
-      restock: form.get("restock") === "on", exchangeVariant: type === "exchange" ? String(form.get("exchange") ?? "") : null
+      restock: form.get("restock") === "on",
+      refundAs: type === "return" && form.get("refundAs") === "credit" ? "credit" : "cash", exchangeVariant: type === "exchange" ? String(form.get("exchange") ?? "") : null
     }
   });
   if (error) return { error: message(error.message) };
   done(number);
-  return { ok: type === "exchange" ? "Exchange logged. Send the new pair to the customer." : "Return logged." };
+  return { ok: type === "exchange" ? "Exchange logged. Send the new pair to the customer."
+    : form.get("refundAs") === "credit" && refund > 0 ? "Return logged. The store credit code is under Store credit on this page." : "Return logged." };
 }
 
 export async function flagCustomer(_prev: ActionState, form: FormData): Promise<ActionState> {
@@ -87,4 +89,11 @@ export async function flagCustomer(_prev: ActionState, form: FormData): Promise<
   revalidatePath(`/admin/orders/${number}`);
   revalidatePath("/admin/orders");
   return { ok: requireCard ? "Saved. This customer can only pay by card from now on." : "Saved. Cash on delivery is allowed for this customer." };
+}
+
+/** Logs that the admin opened WhatsApp for this order, so the history shows it. */
+export async function logWhatsapp(number: string, kind: "confirm" | "shipped" | "credit" | "other") {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_log_whatsapp", { p_order: number, p_kind: kind });
+  if (!error) revalidatePath(`/admin/orders/${number}`);
 }

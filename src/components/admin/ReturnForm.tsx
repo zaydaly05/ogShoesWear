@@ -21,6 +21,7 @@ export default function ReturnForm({ number, items, options, paidByCard }: {
   const [reason, setReason] = useState("");
   const item = open.find(i => i.id === itemId) ?? open[0];
   const [refund, setRefund] = useState<string>("");
+  const [refundAs, setRefundAs] = useState<"cash" | "credit">("cash");
   const swaps = options.filter(o => item && o.productId === item.productId);
 
   if (!item) return <p className="fine-print">Every pair on this order has already been returned or exchanged.</p>;
@@ -67,13 +68,22 @@ export default function ReturnForm({ number, items, options, paidByCard }: {
           <p className="fine-print">That pair comes off your stock now. Ship it to the customer as a new delivery.</p>
         </div>
       ) : (
-        <div className="field">
-          <label htmlFor="rf-refund">Refund (EGP)</label>
-          <input id="rf-refund" name="refund" type="number" min={0} step="1" inputMode="numeric" value={refundValue} onChange={e => setRefund(e.target.value)} />
-          <p className="fine-print">{paidByCard
-            ? `Refund ${formatMoney(Number(refundValue) || 0)} in your Kashier dashboard: card refunds don't happen automatically.`
-            : `Give the customer ${formatMoney(Number(refundValue) || 0)} back in cash or by wallet transfer.`} Delivery fees aren&apos;t included unless you add them.</p>
-        </div>
+        <>
+          <fieldset className="field choice-row">
+            <legend>Refund as</legend>
+            <label><input type="radio" name="refundAs" value="cash" checked={refundAs === "cash"} onChange={() => setRefundAs("cash")} /> {paidByCard ? "Card refund" : "Cash"}</label>
+            <label><input type="radio" name="refundAs" value="credit" checked={refundAs === "credit"} onChange={() => setRefundAs("credit")} /> Store credit code</label>
+          </fieldset>
+          <div className="field">
+            <label htmlFor="rf-refund">Refund (EGP)</label>
+            <input id="rf-refund" name="refund" type="number" min={0} step="1" inputMode="numeric" value={refundValue} onChange={e => setRefund(e.target.value)} />
+            <p className="fine-print">{refundAs === "credit"
+              ? `A code worth ${formatMoney(Number(refundValue) || 0)} is made for the customer. It shows in their account, and you can send it on WhatsApp.`
+              : paidByCard
+              ? `Refund ${formatMoney(Number(refundValue) || 0)} in your Kashier dashboard: card refunds don't happen automatically.`
+              : `Give the customer ${formatMoney(Number(refundValue) || 0)} back in cash or by wallet transfer.`} Delivery fees aren&apos;t included unless you add them.</p>
+          </div>
+        </>
       )}
 
       <label className="check-row">

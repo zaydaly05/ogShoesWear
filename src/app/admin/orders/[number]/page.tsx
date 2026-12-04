@@ -6,6 +6,9 @@ import { ORDER_NUMBER, formatDateTime, statusLabel } from "@/lib/orders";
 import OrderActions from "@/components/admin/OrderActions";
 import CustomerFlag from "@/components/admin/CustomerFlag";
 import ReturnForm, { type ExchangeOption, type ReturnItem } from "@/components/admin/ReturnForm";
+import WhatsAppLink from "@/components/admin/WhatsAppLink";
+import { i18n } from "@/lib/i18n";
+import { confirmMessage, creditMessage, looksArabic, shippedMessage, waLink } from "@/lib/whatsapp";
 
 export const metadata = { title: "Order" };
 
@@ -20,7 +23,7 @@ export default async function AdminOrder({ params }: { params: Promise<{ number:
   if (!ORDER_NUMBER.test(number)) notFound();
   const supabase = await createClient();
   const { data: o } = await supabase.from("orders")
-    .select("id, order_number, status, refused, payment_method, subtotal, shipping_cost, discount_amount, total_amount, created_at, customer_name, customer_phone, customer_email, shipping_address_snapshot, notes, user_id, order_items(id, variant_id, product_name_snapshot, size_color_snapshot, sku_snapshot, unit_price, quantity, returns(id, type, reason, status, refund_amount, restocked, quantity, note, created_at, exchange:product_variants(size_eu, colorway:product_colorways(color_name, product:products(name))))), shipments(carrier, tracking_number, shipped_at, delivered_at), payments(provider, status, amount, paid_at, gateway_txn_id)")
+    .select("id, order_number, status, refused, payment_method, subtotal, shipping_cost, discount_amount, credit_amount, total_amount, created_at, customer_name, customer_phone, customer_email, shipping_address_snapshot, notes, user_id, order_items(id, variant_id, product_name_snapshot, size_color_snapshot, sku_snapshot, unit_price, quantity, returns(id, type, reason, status, refund_amount, restocked, quantity, note, created_at, exchange:product_variants(size_eu, colorway:product_colorways(color_name, product:products(name))))), shipments(carrier, tracking_number, shipped_at, delivered_at), payments(provider, status, amount, paid_at, gateway_txn_id)")
     .eq("order_number", number).maybeSingle();
   if (!o) notFound();
   const { data: events } = await supabase.from("order_events").select("status, note, internal, created_at").eq("order_id", o.id).order("created_at");
@@ -34,12 +37,28 @@ export default async function AdminOrder({ params }: { params: Promise<{ number:
   const phoneIntl = o.customer_phone.replace(/^0/, "20");
 
   // Earlier parcels this customer refused at the door (same phone, or same account).
-  const [{ data: refusedBefore }, { data: flag }] = await Promise.all([
+  const [{ data: refusedBefore }, { data: flag }, { data: creditsIssued }, { data: creditsUsed }] = await Promise.all([
     supabase.from("orders").select("order_number, created_at").eq("refused", true).neq("id", o.id)
       .or(o.user_id ? `customer_phone.eq.${o.customer_phone},user_id.eq.${o.user_id}` : `customer_phone.eq.${o.customer_phone}`)
       .order("created_at", { ascending: false }).limit(10),
-    supabase.from("customer_flags").select("require_card, note").eq("customer_phone", o.customer_phone).maybeSingle()
+    supabase.from("customer_flags").select("require_card, note").eq("customer_phone", o.customer_phone).maybeSingle(),
+    supabase.from("store_credits").select("id, code, kind, initial_amount, balance, expires_at, is_active").eq("source_order_id", o.id).order("created_at"),
+    supabase.from("store_credit_uses").select("amount, reversed_at, credit:store_credits(code)").eq("order_id", o.id)
   ]);
+
+  // WhatsApp messages, in Arabic when the customer wrote their name or address in Arabic.
+  const arFirst = looksArabic(o.customer_name, addr.address, addr.city);
+  const arGov = i18n("ar").gov;
+  const lineText = () => items.map(it => `${it.quantity} × ${it.product_name_snapshot} (${it.size_color_snapshot})`);
+  const confirmText = (ar: boolean) => confirmMessage({
+    name: o.customer_name, number: o.order_number, lines: lineText(), total: Number(o.total_amount), credit: Number(o.credit_amount),
+    address: `${addr.address}, ${addr.city}, ${ar ? arGov(addr.governorate) : addr.governorate}`
+  }, ar);
+  const shippedText = (ar: boolean) => shippedMessage({ name: o.customer_name, number: o.order_number, carrier: ship?.carrier, tracking: ship?.tracking_number,
+    total: Number(o.total_amount), cod: o.payment_method === "cod" && !codPaid }, ar);
+  const waKind = o.status === "pending" && o.payment_method === "cod" ? "confirm" : o.status === "shipped" ? "shipped" : null;
+  const lastWa = [...(events ?? [])].reverse().find(e => e.internal && e.note?.startsWith("WhatsApp:"));
+  const used = (creditsUsed ?? []) as unknown as { amount: number; reversed_at: string | null; credit: { code: string } | null }[];
 
   // Returns and exchanges: what's come back so far, and what can still come back.
   const returns = items.flatMap(it => it.returns.map(r => ({ ...r, item: it })))
@@ -117,6 +136,7 @@ export default async function AdminOrder({ params }: { params: Promise<{ number:
               <div><dt>Subtotal</dt><dd>{formatMoney(Number(o.subtotal))}</dd></div>
               <div><dt>Delivery</dt><dd>{Number(o.shipping_cost) ? formatMoney(Number(o.shipping_cost)) : "Free"}</dd></div>
               {Number(o.discount_amount) > 0 && <div><dt>Discount</dt><dd>-{formatMoney(Number(o.discount_amount))}</dd></div>}
+              {Number(o.credit_amount) > 0 && <div><dt>Store credit</dt><dd>-{formatMoney(Number(o.credit_amount))}</dd></div>}
               <div className="grand"><dt>Total</dt><dd>{formatMoney(Number(o.total_amount))}</dd></div>
             </dl>
           </section>
@@ -133,6 +153,24 @@ export default async function AdminOrder({ params }: { params: Promise<{ number:
           </section>
         </div>
         <div>
+          {waKind && (
+            <section className="panel wa-panel">
+              <h2>{waKind === "confirm" ? "Confirm on WhatsApp" : "Tell them it's on the way"}</h2>
+              <p className="fine-print">{waKind === "confirm"
+                ? "Opens WhatsApp on your phone or computer with the order written out. The customer replies 1 to confirm or 2 to cancel; then move the order on below."
+                : "Opens WhatsApp with the courier, tracking number and cash to have ready."}</p>
+              <div className="wa-buttons">
+                {[arFirst, !arFirst].map(ar => (
+                  <WhatsAppLink key={String(ar)} order={o.order_number} kind={waKind}
+                    className={`btn btn-small ${ar === arFirst ? "btn-primary" : "btn-ghost"}`}
+                    href={waLink(o.customer_phone, waKind === "confirm" ? confirmText(ar) : shippedText(ar))}>
+                    {ar ? "WhatsApp in Arabic" : "WhatsApp in English"}
+                  </WhatsAppLink>
+                ))}
+              </div>
+              {lastWa && <p className="fine-print">Last WhatsApp: {formatDateTime(lastWa.created_at)} ({lastWa.note!.replace(/^WhatsApp: /, "")}).</p>}
+            </section>
+          )}
           <section className="panel">
             <h2>Next step</h2>
             <OrderActions number={o.order_number} status={o.status} method={o.payment_method} codPaid={codPaid} paidByCard={paidByCard} />
@@ -160,6 +198,32 @@ export default async function AdminOrder({ params }: { params: Promise<{ number:
                   )}
                   <ReturnForm number={o.order_number} items={returnItems} options={options} paidByCard={paidByCard} />
                 </>
+              )}
+            </section>
+          )}
+          {((creditsIssued?.length ?? 0) > 0 || used.length > 0) && (
+            <section className="panel">
+              <h2>Store credit</h2>
+              {used.length > 0 && (
+                <p>Paid with {used.map((u, i) => <span key={i}>{i > 0 && ", "}<strong>{u.credit?.code}</strong> {formatMoney(Number(u.amount))}{u.reversed_at && " (given back)"}</span>)}.</p>
+              )}
+              {(creditsIssued?.length ?? 0) > 0 && (
+                <ul className="return-list">
+                  {creditsIssued!.map(c => (
+                    <li key={c.id}>
+                      <strong>{c.code}</strong>: {formatMoney(Number(c.balance))} left of {formatMoney(Number(c.initial_amount))}{!c.is_active && " (switched off)"}
+                      <div className="wa-buttons">
+                        {[arFirst, !arFirst].map(ar => (
+                          <WhatsAppLink key={String(ar)} order={o.order_number} kind="credit" className="btn btn-ghost btn-small"
+                            href={waLink(o.customer_phone, creditMessage({ name: o.customer_name, code: c.code, amount: Number(c.balance), gift: c.kind === "gift",
+                              expires: c.expires_at ? i18n(ar ? "ar" : "en").date(c.expires_at) : null }, ar))}>
+                            {ar ? "Send code (Arabic)" : "Send code (English)"}
+                          </WhatsAppLink>
+                        ))}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
               )}
             </section>
           )}

@@ -63,8 +63,10 @@ export async function POST(req: Request) {
   }
 
   try {
-    const order = await placeOrder(cart.lines, catalog, customer, method, str(body.promo, 40) || undefined, token);
-    if (method === "cod") return Response.json({ order }, { status: 201 });
+    const credit = str(body.credit, 20).toUpperCase() || undefined;
+    const order = await placeOrder(cart.lines, catalog, customer, method, str(body.promo, 40) || undefined, token, credit);
+    // Store credit can cover the whole order; then there's nothing to pay by card.
+    if (method === "cod" || order.method === "cod" || Number(order.total) <= 0) return Response.json({ order }, { status: 201 });
 
     try {
       const pay = await createSession({

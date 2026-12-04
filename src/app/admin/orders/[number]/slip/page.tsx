@@ -15,7 +15,7 @@ export default async function PackingSlip({ params }: { params: Promise<{ number
   if (!ORDER_NUMBER.test(number)) notFound();
   const supabase = await createClient();
   const { data: o } = await supabase.from("orders")
-    .select("order_number, status, payment_method, subtotal, shipping_cost, discount_amount, total_amount, created_at, customer_name, customer_phone, shipping_address_snapshot, notes, order_items(product_name_snapshot, size_color_snapshot, sku_snapshot, unit_price, quantity), payments(provider, status)")
+    .select("order_number, status, payment_method, subtotal, shipping_cost, discount_amount, credit_amount, total_amount, created_at, customer_name, customer_phone, shipping_address_snapshot, notes, order_items(product_name_snapshot, size_color_snapshot, sku_snapshot, unit_price, quantity), payments(provider, status)")
     .eq("order_number", number).maybeSingle();
   if (!o) notFound();
 
@@ -75,6 +75,7 @@ export default async function PackingSlip({ params }: { params: Promise<{ number
             <tr><td colSpan={5}>{pairs} {pairs === 1 ? "pair" : "pairs"}. Subtotal</td><td className="num">{formatMoney(Number(o.subtotal))}</td></tr>
             <tr><td colSpan={5}>Delivery</td><td className="num">{Number(o.shipping_cost) ? formatMoney(Number(o.shipping_cost)) : "Free"}</td></tr>
             {Number(o.discount_amount) > 0 && <tr><td colSpan={5}>Discount</td><td className="num">-{formatMoney(Number(o.discount_amount))}</td></tr>}
+            {Number(o.credit_amount) > 0 && <tr><td colSpan={5}>Store credit</td><td className="num">-{formatMoney(Number(o.credit_amount))}</td></tr>}
             <tr className="grand"><td colSpan={5}>Total</td><td className="num">{formatMoney(Number(o.total_amount))}</td></tr>
           </tfoot>
         </table>

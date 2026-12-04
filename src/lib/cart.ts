@@ -44,7 +44,9 @@ export function cartSubtotal(lines: CartLine[], getProduct: (id: string) => Prod
  * Checkout totals, worked out the same way as the place_order database function
  * (which has the final say). shipping is null until a governorate is chosen.
  */
-export function checkoutTotals(subtotal: number, fee: number | null, promo: Promo | null) {
+export interface Credit { code: string; balance: number }
+
+export function checkoutTotals(subtotal: number, fee: number | null, promo: Promo | null, credit?: Credit | null) {
   const shipping = fee === null ? null : subtotal >= STORE.freeShippingOver ? 0 : fee;
   const promoOk = !!promo && subtotal >= promo.minSpend;
   let discount = 0;
@@ -53,5 +55,8 @@ export function checkoutTotals(subtotal: number, fee: number | null, promo: Prom
     else if (promo.type === "fixed") discount = Math.min(promo.value, subtotal);
     else discount = shipping ?? 0;
   }
-  return { subtotal, shipping, discount, promoOk, total: subtotal - discount + (shipping ?? 0) };
+  const due = subtotal - discount + (shipping ?? 0);
+  // Store credit pays what's left after the discount, delivery included.
+  const creditUsed = credit && shipping !== null ? Math.min(credit.balance, Math.max(due, 0)) : 0;
+  return { subtotal, shipping, discount, promoOk, creditUsed, total: due - creditUsed };
 }

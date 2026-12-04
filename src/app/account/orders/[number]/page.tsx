@@ -23,7 +23,7 @@ export default async function OrderPage({ params }: { params: Promise<{ number: 
   const supabase = await createClient();
   // Row level security only returns the shopper's own orders; the user_id filter says so explicitly.
   const { data: o } = await supabase.from("orders")
-    .select("id, order_number, status, payment_method, subtotal, shipping_cost, discount_amount, total_amount, created_at, customer_name, customer_phone, shipping_address_snapshot, order_items(product_name_snapshot, size_color_snapshot, unit_price, quantity, variant:product_variants(colorway:product_colorways(product:products(slug, status)))), shipments(carrier, tracking_number, shipped_at, delivered_at)")
+    .select("id, order_number, status, payment_method, subtotal, shipping_cost, discount_amount, credit_amount, total_amount, created_at, customer_name, customer_phone, shipping_address_snapshot, order_items(product_name_snapshot, size_color_snapshot, unit_price, quantity, variant:product_variants(colorway:product_colorways(product:products(slug, status)))), shipments(carrier, tracking_number, shipped_at, delivered_at)")
     .eq("order_number", number).eq("user_id", user.id).maybeSingle();
   if (!o) notFound();
   const { data: events } = await supabase.from("order_events")
@@ -81,6 +81,7 @@ export default async function OrderPage({ params }: { params: Promise<{ number: 
             <div><dt>{t.bag.subtotal}</dt><dd>{formatMoney(Number(o.subtotal))}</dd></div>
             <div><dt>{t.bag.delivery}</dt><dd>{Number(o.shipping_cost) ? formatMoney(Number(o.shipping_cost)) : t.bag.free}</dd></div>
             {Number(o.discount_amount) > 0 && <div><dt>{t.bag.discount}</dt><dd>-{formatMoney(Number(o.discount_amount))}</dd></div>}
+            {Number(o.credit_amount) > 0 && <div><dt>{t.bag.creditLine("").trim()}</dt><dd>-{formatMoney(Number(o.credit_amount))}</dd></div>}
             <div className="grand"><dt>{t.bag.total}</dt><dd>{formatMoney(Number(o.total_amount))}</dd></div>
           </dl>
         </section>

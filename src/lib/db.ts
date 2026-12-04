@@ -86,6 +86,7 @@ export async function getSizesInStock(): Promise<Record<string, number[]> | null
 export interface Customer { name: string; phone: string; email?: string; governorate: string; city: string; address: string; notes?: string }
 export interface PlacedOrder {
   order_number: string; subtotal: number; shipping: number; discount: number; total: number;
+  credit?: number; method?: "cod" | "card";
   lines: { name: string; desc: string; price: number; qty: number }[];
 }
 
@@ -100,7 +101,7 @@ export class OutOfStock extends Error {
  * Card orders hold their pairs for 60 minutes while the shopper pays.
  */
 export async function placeOrder(lines: CartLine[], catalog: Product[], customer: Customer, method: "cod" | "card",
-  promo?: string, token?: string): Promise<PlacedOrder> {
+  promo?: string, token?: string, credit?: string): Promise<PlacedOrder> {
   const shoes = lines.map(l => catalog.find(p => p.id === l.id));
   if (shoes.some(p => !p)) throw new Error("UNAVAILABLE");
   const uniq = [...new Set(shoes as Product[])];
@@ -116,7 +117,7 @@ export async function placeOrder(lines: CartLine[], catalog: Product[], customer
       method: "POST",
       cache: "no-store",
       token,
-      body: JSON.stringify({ p_items: items.map(({ variant_id, qty }) => ({ variant_id, qty })), p_customer: customer, p_promo: promo || null, p_payment_method: method })
+      body: JSON.stringify({ p_items: items.map(({ variant_id, qty }) => ({ variant_id, qty })), p_customer: customer, p_promo: promo || null, p_payment_method: method, p_credit: credit || null })
     });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "";

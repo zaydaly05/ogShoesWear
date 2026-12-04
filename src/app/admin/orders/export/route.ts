@@ -27,7 +27,7 @@ interface Row {
   order_number: string; created_at: string; status: string; payment_method: string;
   customer_name: string; customer_phone: string; customer_email: string | null;
   shipping_address_snapshot: { governorate?: string; city?: string; address?: string };
-  subtotal: number; shipping_cost: number; discount_amount: number; total_amount: number;
+  subtotal: number; shipping_cost: number; discount_amount: number; credit_amount: number; total_amount: number;
   promotion: { code: string } | null;
   order_items: { product_name_snapshot: string; size_color_snapshot: string; quantity: number }[];
   payments: { provider: string; status: string }[];
@@ -46,7 +46,7 @@ export async function GET(req: Request) {
   const rows: Row[] = [];
   for (let page = 0; page < 20; page++) {
     let q = supabase.from("orders")
-      .select("order_number, created_at, status, payment_method, customer_name, customer_phone, customer_email, shipping_address_snapshot, subtotal, shipping_cost, discount_amount, total_amount, promotion:promotions(code), order_items(product_name_snapshot, size_color_snapshot, quantity), payments(provider, status)")
+      .select("order_number, created_at, status, payment_method, customer_name, customer_phone, customer_email, shipping_address_snapshot, subtotal, shipping_cost, discount_amount, credit_amount, total_amount, promotion:promotions(code), order_items(product_name_snapshot, size_color_snapshot, quantity), payments(provider, status)")
       .order("created_at", { ascending: true })
       .range(page * PAGE, page * PAGE + PAGE - 1);
     if (status in STATUS_LABEL) q = q.eq("status", status);
@@ -61,7 +61,7 @@ export async function GET(req: Request) {
   }
 
   const header = ["Order", "Date (Cairo)", "Status", "Payment", "Paid", "Customer", "Phone", "Email", "Governorate", "City", "Address",
-    "Items", "Pairs", "Subtotal (EGP)", "Delivery (EGP)", "Discount (EGP)", "Promo code", "Total (EGP)"];
+    "Items", "Pairs", "Subtotal (EGP)", "Delivery (EGP)", "Discount (EGP)", "Promo code", "Store credit (EGP)", "Total (EGP)"];
   const lines = rows.map(o => [
     o.order_number, when(o.created_at), statusLabel(o.status), o.payment_method === "cod" ? "Cash on delivery" : "Card",
     o.payments.some(p => p.status === "paid") ? "Yes" : "No",
@@ -69,7 +69,7 @@ export async function GET(req: Request) {
     o.shipping_address_snapshot?.governorate ?? "", o.shipping_address_snapshot?.city ?? "", o.shipping_address_snapshot?.address ?? "",
     o.order_items.map(i => `${i.quantity} x ${i.product_name_snapshot} (${i.size_color_snapshot})`).join("; "),
     o.order_items.reduce((n, i) => n + i.quantity, 0),
-    Number(o.subtotal), Number(o.shipping_cost), Number(o.discount_amount), o.promotion?.code ?? "", Number(o.total_amount)
+    Number(o.subtotal), Number(o.shipping_cost), Number(o.discount_amount), o.promotion?.code ?? "", Number(o.credit_amount ?? 0), Number(o.total_amount)
   ].map(cell).join(","));
 
   const name = `og-orders${from ? `-from-${from}` : ""}${to ? `-to-${to}` : ""}.csv`;

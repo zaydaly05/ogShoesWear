@@ -16,7 +16,7 @@ const SOUND = "og-admin-sound";
 const LINKS: [string, string][] = [
   ["/admin", "Overview"], ["/admin/orders", "Orders"], ["/admin/products", "Products"], ["/admin/products/new", "Add a shoe"],
   ["/admin/stock", "Stock sheet"], ["/admin/reviews", "Reviews"],
-  ["/admin/reports", "Reports"], ["/admin/promos", "Promo codes"], ["/admin/delivery", "Delivery fees"]
+  ["/admin/reports", "Reports"], ["/admin/promos", "Promo codes"], ["/admin/credit", "Store credit"], ["/admin/delivery", "Delivery fees"]
 ];
 
 /** A short two-note chime made in the browser, so there's no sound file to load. */

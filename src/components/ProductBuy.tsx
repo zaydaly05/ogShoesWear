@@ -13,7 +13,9 @@ import { useI18n } from "./I18nProvider";
 
 type Stock = Record<number, Record<number, number>> | null;
 
-export default function ProductBuy({ p, children }: { p: Product; children: React.ReactNode }) {
+export default function ProductBuy({ p, children, fitNote }: {
+  p: Product; children: React.ReactNode; fitNote?: { text: string; basis: string; kind: string };
+}) {
   const [ci, setCi] = useState(0);
   const [stock, setStock] = useState<Stock>(null);
   const [size, setSize] = useState<number | null>(null);
@@ -86,6 +88,12 @@ export default function ProductBuy({ p, children }: { p: Product; children: Reac
         </fieldset>
         <fieldset className="pd-group">
           <legend>{d.size}<a href="/size-guide" className="pd-sizeguide">{d.sizeGuide}</a></legend>
+          {fitNote && (
+            <p className="pd-fit" data-fit={fitNote.kind}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17h18M6 17V9m4 8V6m4 11v-7m4 7V8" /></svg>
+              <span>{fitNote.text} <a href="#reviews">{fitNote.basis}</a></span>
+            </p>
+          )}
           <div className={`size-grid${shake ? " shake" : ""}`} key={shake} ref={sizesRef}>
             {sizesFor(p).map(s => {
               const out = left(s) === 0;

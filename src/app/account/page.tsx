@@ -20,6 +20,10 @@ export default async function AccountPage() {
   const { data: orders } = await supabase.from("orders")
     .select("order_number, status, total_amount, created_at, payment_method, order_items(quantity)")
     .eq("user_id", user.id).order("created_at", { ascending: false }).limit(20);
+  const { data: creditRows } = await supabase.from("store_credits")
+    .select("code, kind, initial_amount, balance, expires_at")
+    .eq("user_id", user.id).eq("is_active", true).gt("balance", 0).order("created_at");
+  const credits = (creditRows ?? []).filter(c => !c.expires_at || new Date(c.expires_at) > new Date());
 
   return (
     <div className="page account-page">
@@ -56,6 +60,22 @@ export default async function AccountPage() {
           <p className="empty-note">{a.noOrders} <Link href="/shop">{a.startShopping}</Link></p>
         )}
       </section>
+
+      {credits.length > 0 && (
+        <section className="panel" aria-labelledby="credit-title">
+          <h2 id="credit-title">{a.credit}</h2>
+          <ul className="credit-list">
+            {credits.map(c => (
+              <li key={c.code}>
+                <strong className="credit-code" dir="ltr">{c.code}</strong>
+                <span>{a.creditKind(c.kind === "gift")}{sep}{a.creditLeft(money(Number(c.balance)), money(Number(c.initial_amount)))}
+                  {c.expires_at && <>{sep}{a.creditUntil(date(c.expires_at))}</>}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="fine-print">{a.creditHow}</p>
+        </section>
+      )}
 
       <section className="panel" aria-labelledby="saved-title">
         <h2 id="saved-title">{a.saved}</h2>

@@ -34,7 +34,7 @@ export default function Panels({ minFee }: { minFee?: number }) {
  */
 export function Totals({ minFee, checkout }: {
   minFee?: number;
-  checkout?: { shipping: number | null; discount: number; total: number; code?: string };
+  checkout?: { shipping: number | null; discount: number; total: number; code?: string; credit?: number; creditCode?: string };
 }) {
   const { totals } = useStore();
   const { t, money: formatMoney } = useI18n();
@@ -49,6 +49,9 @@ export function Totals({ minFee, checkout }: {
       <div><dt>{b.delivery}</dt><dd className={checkout?.shipping === null || (!checkout && !free) ? "muted" : undefined}>{delivery}</dd></div>
       {checkout && checkout.discount > 0 && (
         <div className="discount"><dt>{checkout.code ? b.discountCode(checkout.code) : b.discount}</dt><dd dir="ltr">−{formatMoney(checkout.discount)}</dd></div>
+      )}
+      {checkout && !!checkout.credit && checkout.credit > 0 && (
+        <div className="discount"><dt>{b.creditLine(checkout.creditCode ?? "")}</dt><dd dir="ltr">−{formatMoney(checkout.credit)}</dd></div>
       )}
       {checkout && <div className="grand"><dt>{b.total}</dt><dd>{formatMoney(checkout.total)}</dd></div>}
     </dl>

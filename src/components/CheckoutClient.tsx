@@ -10,8 +10,8 @@ import { useCatalog } from "./CatalogProvider";
 import { useAuth } from "./AuthProvider";
 import { useI18n } from "./I18nProvider";
 import { supabaseBrowser } from "@/lib/supabase/browser";
-import { checkoutTotals, lineKey, type Promo } from "@/lib/cart";
-import { checkPromo } from "@/app/checkout/actions";
+import { checkoutTotals, lineKey, type Credit, type Promo } from "@/lib/cart";
+import { checkCredit, checkPromo } from "@/app/checkout/actions";
 import { GOVERNORATES, STORE, normaliseEgyptPhone } from "@/lib/config";
 
 type Method = "card" | "cod";
@@ -32,7 +32,14 @@ export default function CheckoutClient({ rates }: { rates: Record<string, number
   const [promoInput, setPromoInput] = useState("");
   const [promoBusy, setPromoBusy] = useState(false);
   const [promoError, setPromoError] = useState("");
-  const sums = checkoutTotals(totals.subtotal, govSel && govSel in rates ? rates[govSel] : null, promo);
+  const [credit, setCredit] = useState<Credit | null>(null);
+  const [creditInput, setCreditInput] = useState("");
+  const [creditBusy, setCreditBusy] = useState(false);
+  const [creditError, setCreditError] = useState("");
+  const [myCredits, setMyCredits] = useState<Credit[]>([]);
+  const sums = checkoutTotals(totals.subtotal, govSel && govSel in rates ? rates[govSel] : null, promo, credit);
+  // Store credit covers everything: nothing to pay, so it goes through as a cash order with 0 to collect.
+  const covered = sums.shipping !== null && sums.creditUsed > 0 && sums.total <= 0;
   const unavailable = cart.filter(l => getProduct(l.id)?.hidden).map(l => getProduct(l.id)!.name);
 
   // Signed in: fill in the saved name, phone and address (only fields still empty).
@@ -57,6 +64,13 @@ export default function CheckoutClient({ rates }: { rates: Record<string, number
       const g = form.elements.namedItem("governorate") as HTMLSelectElement | null;
       if (g?.value) setGov(g.value);
     });
+    // Store credit and gift cards linked to this account.
+    sb.from("store_credits").select("code, balance, expires_at").eq("user_id", user.id).eq("is_active", true).gt("balance", 0)
+      .order("created_at").then(({ data }) => {
+        const now = Date.now();
+        setMyCredits((data ?? []).filter(r => !r.expires_at || new Date(r.expires_at).getTime() > now)
+          .map(r => ({ code: r.code, balance: Number(r.balance) })));
+      });
   }, [user]);
 
   async function rememberDetails(d: Record<string, string>) {
@@ -83,7 +97,7 @@ export default function CheckoutClient({ rates }: { rates: Record<string, number
         {p && <div className="confirm-shoe" aria-hidden="true"><ShoeArt product={p} ci={doneShoe.ci} sticker /></div>}
         <h1 className="sticker-type" data-text={c.placed}>{c.placed}</h1>
         <p>{c.thanks(done.name)} {c.number} <strong dir="ltr">{done.id}</strong>.</p>
-        <p>{c.callYou(done.phone, formatMoney(done.total))}</p>
+        <p>{done.total > 0 ? c.callYou(done.phone, formatMoney(done.total)) : c.callYouPaid(done.phone)}</p>
         <div className="confirm-actions">
           {done.whatsapp && <a className="btn btn-ghost" href={done.whatsapp} target="_blank" rel="noopener noreferrer">{c.whatsapp}</a>}
           {user && <Link className="btn btn-ghost" href={`/account/orders/${done.id}`}>{c.track}</Link>}
@@ -113,6 +127,16 @@ export default function CheckoutClient({ rates }: { rates: Record<string, number
     setPromoBusy(false);
     if ("promo" in res) { setPromo(res.promo); setPromoError(""); }
     else setPromoError(res.error);
+  }
+
+  async function applyCredit(code: string) {
+    if (creditBusy) return;
+    if (!code.trim()) { setCreditError(c.creditEmpty); return; }
+    setCreditBusy(true);
+    const res = await checkCredit(code).catch(() => ({ error: c.creditOff }));
+    setCreditBusy(false);
+    if ("credit" in res) { setCredit(res.credit); setCreditError(""); setCreditInput(""); }
+    else setCreditError(res.error);
   }
 
   function validate(form: HTMLFormElement) {
@@ -145,9 +169,10 @@ export default function CheckoutClient({ rates }: { rates: Record<string, number
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          method,
+          method: covered ? "cod" : method,
           items: cart,
           promo: promo && sums.promoOk ? promo.code : undefined,
+          credit: credit?.code,
           customer: {
             name: d.name, phone: d.phone, email: d.email, governorate: d.governorate,
             city: d.city, address: [d.address, d.area].filter(Boolean).join(", "), notes: d.notes
@@ -179,7 +204,7 @@ export default function CheckoutClient({ rates }: { rates: Record<string, number
             const p = getProduct(l.id);
             return p ? `${l.qty} x ${p.name} (${(p.colorways[l.ci] ?? p.colorways[0]).name}, EU ${l.size})` : "";
           }),
-          c.waTotal(formatMoney(data.order.total))
+          c.waTotal(formatMoney(Number(data.order.total)))
         ].join("\n");
         whatsapp = `https://wa.me/${STORE.whatsapp}?text=${encodeURIComponent(text)}`;
       }
@@ -209,14 +234,15 @@ export default function CheckoutClient({ rates }: { rates: Record<string, number
       <h1>{c.title}</h1>
       <div className="co-layout">
         <div className="co-main">
-          <fieldset className="co-methods">
+          <fieldset className="co-methods" disabled={covered}>
             <legend>{c.pay}</legend>
+            {covered && <p className="co-covered" role="status">{c.creditCovers}</p>}
             <label className="radio-card">
-              <input type="radio" name="method" checked={method === "cod"} onChange={() => setMethod("cod")} />
+              <input type="radio" name="method" checked={covered || method === "cod"} onChange={() => setMethod("cod")} />
               <span><strong>{c.cod}</strong>{c.codText}</span>
             </label>
             <label className="radio-card">
-              <input type="radio" name="method" checked={method === "card"} onChange={() => setMethod("card")} />
+              <input type="radio" name="method" checked={!covered && method === "card"} onChange={() => setMethod("card")} />
               <span><strong>{c.card}</strong>{c.cardText}</span>
             </label>
           </fieldset>
@@ -227,7 +253,7 @@ export default function CheckoutClient({ rates }: { rates: Record<string, number
                 {field("name", c.name, { autoComplete: "name", minLength: 2 })}
                 <div className="field-row">
                   {field("phone", c.phone, { type: "tel", autoComplete: "tel", inputMode: "tel", placeholder: "010 1234 5678", dir: "ltr" })}
-                  {field("email", c.email, { type: "email", autoComplete: "email", dir: "ltr" }, method !== "card")}
+                  {field("email", c.email, { type: "email", autoComplete: "email", dir: "ltr" }, covered || method !== "card")}
                 </div>
               </fieldset>
               <fieldset>
@@ -263,12 +289,13 @@ export default function CheckoutClient({ rates }: { rates: Record<string, number
                 {c.agree.start}<Link href="/terms" target="_blank">{c.agree.terms}</Link>{c.agree.and}<Link href="/returns" target="_blank">{c.agree.returns}</Link>{c.agree.end}
               </p>
               <button className="btn btn-primary btn-block" type="submit" disabled={!ready || busy}>
-                {busy ? (method === "card" ? c.busyCard : c.busyCod)
+                {busy ? (method === "card" && !covered ? c.busyCard : c.busyCod)
                   : sums.shipping === null ? (method === "card" ? c.continuePay : c.placeOrder)
+                  : covered ? c.submitCredit
                   : method === "card" ? c.submitCard(formatMoney(sums.total)) : c.submitCod(formatMoney(sums.total))}
               </button>
               {error && <p className="form-error" role="alert">{error}</p>}
-              {method === "card" && (
+              {method === "card" && !covered && (
                 <p className="secure-note">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg>
                   {c.secure}
@@ -312,7 +339,38 @@ export default function CheckoutClient({ rates }: { rates: Record<string, number
               </>
             )}
           </form>
-          <Totals checkout={{ shipping: sums.shipping, discount: sums.discount, total: sums.total, code: promo?.code }} />
+          <form className="promo-form credit-form" noValidate onSubmit={e => { e.preventDefault(); applyCredit(creditInput); }}>
+            {credit ? (
+              <div className="promo-applied" role="status">
+                <span>{c.creditApplied(credit.code, formatMoney(sums.creditUsed || Math.min(credit.balance, totals.subtotal)),
+                  sums.shipping !== null && credit.balance - sums.creditUsed > 0 ? formatMoney(credit.balance - sums.creditUsed) : "")}</span>
+                <button type="button" className="link-btn" onClick={() => setCredit(null)}>{c.promoRemove}</button>
+              </div>
+            ) : (
+              <>
+                <label htmlFor="co-credit">{c.creditLabel}</label>
+                <div className="promo-row">
+                  <input id="co-credit" value={creditInput} dir="ltr" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={20}
+                    placeholder="OG-XXXX-XXXX" aria-invalid={!!creditError} aria-describedby={creditError ? "err-credit" : undefined}
+                    onChange={e => { setCreditInput(e.target.value.toUpperCase()); setCreditError(""); }} />
+                  <button className="btn btn-ghost btn-small" type="submit" disabled={creditBusy}>{creditBusy ? c.promoChecking : c.creditApply}</button>
+                </div>
+                {creditError && <p className="field-error" id="err-credit">{creditError}</p>}
+                {myCredits.length > 0 && (
+                  <ul className="my-credits" aria-label={c.creditYours}>
+                    {myCredits.map(m => (
+                      <li key={m.code}>
+                        <span><strong dir="ltr">{m.code}</strong> {formatMoney(m.balance)}</span>
+                        <button type="button" className="link-btn" disabled={creditBusy} onClick={() => applyCredit(m.code)}>{c.creditUseThis}</button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+          </form>
+          <Totals checkout={{ shipping: sums.shipping, discount: sums.discount, total: sums.total, code: promo?.code,
+            credit: sums.creditUsed, creditCode: credit?.code }} />
         </aside>
       </div>
     </div>

@@ -61,6 +61,9 @@ export default async function ProductPage({ params }: { params: Promise<Params> 
   const fits = reviews.reduce<Record<string, number>>((m, x) => (x.fit ? { ...m, [x.fit]: (m[x.fit] ?? 0) + 1 } : m), {});
   const fitTotal = Object.values(fits).reduce((a, b) => a + b, 0);
   const topFit = fitTotal >= 2 ? Object.entries(fits).sort((a, b) => b[1] - a[1])[0] : null;
+  // Size advice by the size picker: at least 3 fit answers, and a clear majority (60%+).
+  const fitNote = topFit && fitTotal >= 3 && topFit[1] / fitTotal >= 0.6 && r.fitAdvice[topFit[0]]
+    ? { text: r.fitAdvice[topFit[0]], basis: r.fitBasis(fitTotal), kind: topFit[0] } : undefined;
 
   const ld = {
     "@context": "https://schema.org",
@@ -102,7 +105,7 @@ export default async function ProductPage({ params }: { params: Promise<Params> 
             <li aria-current="page">{p.name}</li>
           </ol>
         </nav>
-        <ProductBuy p={p}>
+        <ProductBuy p={p} fitNote={fitNote}>
           <p className="pd-cat">{cat(p.category)}{sep}{t.gender[p.gender] ?? p.gender}</p>
           <h1 className="pd-title">{p.name}</h1>
           <Price p={p} className="pd-price" />
