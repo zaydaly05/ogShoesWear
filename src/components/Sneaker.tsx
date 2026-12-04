@@ -38,8 +38,13 @@ interface Props {
   className?: string;
 }
 
-export default function Sneaker({ colors, silhouette, sticker = true, label, className = "sneaker" }: Props) {
+export default function Sneaker(props: Props) {
   const clipId = "sk" + useId().replace(/[^a-zA-Z0-9]/g, "");
+  return <SneakerSvg {...props} clipId={clipId} />;
+}
+
+/** The drawing itself, with no hooks, so the image generator (Google Shopping, link previews) can use it too. */
+export function SneakerSvg({ colors, silhouette, sticker = true, label, className = "sneaker", clipId, width, height }: Props & { clipId: string; width?: number; height?: number }) {
   const [upper, toe, heel, stripe, laces, mid, sole, ink] = colors;
   const s = SHAPES[silhouette];
   const g = 232;
@@ -58,7 +63,7 @@ export default function Sneaker({ colors, silhouette, sticker = true, label, cla
   const a11y = label ? { role: "img", "aria-label": label } : { "aria-hidden": true as const };
 
   return (
-    <svg className={className} viewBox="-12 -10 444 262" {...a11y}>
+    <svg className={className} viewBox="-12 -10 444 262" width={width} height={height} {...a11y}>
       <defs>
         <clipPath id={clipId}><path d={upperPath} /></clipPath>
       </defs>

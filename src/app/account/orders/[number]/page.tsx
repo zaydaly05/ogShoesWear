@@ -23,7 +23,7 @@ export default async function OrderPage({ params }: { params: Promise<{ number: 
   const supabase = await createClient();
   // Row level security only returns the shopper's own orders; the user_id filter says so explicitly.
   const { data: o } = await supabase.from("orders")
-    .select("id, order_number, status, payment_method, subtotal, shipping_cost, discount_amount, total_amount, created_at, customer_name, customer_phone, shipping_address_snapshot, order_items(product_name_snapshot, size_color_snapshot, unit_price, quantity), shipments(carrier, tracking_number, shipped_at, delivered_at)")
+    .select("id, order_number, status, payment_method, subtotal, shipping_cost, discount_amount, total_amount, created_at, customer_name, customer_phone, shipping_address_snapshot, order_items(product_name_snapshot, size_color_snapshot, unit_price, quantity, variant:product_variants(colorway:product_colorways(product:products(slug, status)))), shipments(carrier, tracking_number, shipped_at, delivered_at)")
     .eq("order_number", number).eq("user_id", user.id).maybeSingle();
   if (!o) notFound();
   const { data: events } = await supabase.from("order_events")
@@ -31,7 +31,9 @@ export default async function OrderPage({ params }: { params: Promise<{ number: 
 
   const addr = o.shipping_address_snapshot as { governorate: string; city: string; address: string };
   const ship = (o.shipments as { carrier: string | null; tracking_number: string | null }[])[0];
-  const items = o.order_items as { product_name_snapshot: string; size_color_snapshot: string; unit_price: number; quantity: number }[];
+  const items = o.order_items as unknown as { product_name_snapshot: string; size_color_snapshot: string; unit_price: number; quantity: number;
+    variant: { colorway: { product: { slug: string; status: string } | null } | null } | null }[];
+  const reviewable = (it: typeof items[number]) => o.status === "delivered" && it.variant?.colorway?.product?.status === "active" ? it.variant.colorway.product.slug : null;
   const reached = STEPS.indexOf(o.status === "pending_payment" ? "pending" : o.status);
   const ended = ["cancelled", "returned", "refunded"].includes(o.status);
   const when = (s: string) => events?.filter(e => e.status === s).at(-1)?.created_at;
@@ -71,7 +73,8 @@ export default async function OrderPage({ params }: { params: Promise<{ number: 
           <h2 id="items-title">{op.items}</h2>
           <ul className="item-list">
             {items.map((it, i) => (
-              <li key={i}><span><strong>{it.product_name_snapshot}</strong><br /><span dir="ltr">{it.size_color_snapshot}</span>{sep}{op.qty(it.quantity)}</span><span>{formatMoney(Number(it.unit_price) * it.quantity)}</span></li>
+              <li key={i}><span><strong>{it.product_name_snapshot}</strong><br /><span dir="ltr">{it.size_color_snapshot}</span>{sep}{op.qty(it.quantity)}</span><span>{formatMoney(Number(it.unit_price) * it.quantity)}
+                {reviewable(it) && <><br /><Link className="review-link" href={`/shoes/${reviewable(it)}#write-review`}>{t.reviews.fromOrder}</Link></>}</span></li>
             ))}
           </ul>
           <dl className="totals">

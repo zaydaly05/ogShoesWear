@@ -131,6 +131,25 @@ After ordering (and on their order page), signed-in customers see **Get order up
 
 Unpaid card checkouts and cancelled orders are left out of every figure.
 
+### Customer reviews
+
+Only a customer whose order of a shoe was **delivered** can review it (stars, how it fit, and an optional comment). Each review waits in **Admin → Reviews** until you approve it; edited reviews come back for approval. You can take a review down or add a public reply. Approved reviews show on the shoe page, as stars on shop cards, and as star ratings in Google results. Customers get a "Review" link next to each pair on a delivered order in their account.
+
+### Stock sheet (update stock from a spreadsheet)
+
+**Admin → Stock sheet**: download the sheet (one row per shoe, colour and size), fill in **Pairs arrived** (added to the shelf) or **Counted on shelf** (replaces it), save as CSV, and upload. You see every change before saving, and nothing saves if any row has a problem. Customers waiting on a size that comes back get notified, and low-stock alerts work as usual.
+
+### Google Shopping (free listings)
+
+The site publishes a product feed at `https://og-shoeswear.vercel.app/feeds/google.xml`: every shoe, colour and size with price, sale price, stock and a picture. To show your shoes on Google's Shopping tab for free:
+
+1. Go to merchants.google.com and create a free Merchant Center account (country: Egypt, currency: EGP).
+2. Verify the website: add `og-shoeswear.vercel.app` (or your own domain later) and choose the HTML tag method and copy the code inside content="...". Add it in Vercel, Settings, Environment Variables as `GOOGLE_SITE_VERIFICATION`, then redeploy. Or send me the code and I'll add it; it isn't a secret.
+3. Products → Add products → **Add from a file** → "Enter a link to your file", paste the feed link above, and set it to fetch daily.
+4. Shipping: the feed already says delivery is free over EGP 3,000 and up to EGP 120 below that. Returns: 14 days, as on the Returns page.
+
+Google reviews products within a few days. Real photos are approved more easily than the drawn shoes, so add photos to each colour in the admin.
+
 ### Packing slips and the sales spreadsheet
 
 - On any order, **Packing slip** opens a printable page for the box: customer, phone and address in large type, what the courier collects (or "Paid. Collect nothing"), a tick box per item, and a returns note in English and Arabic. Press **Print slip**.

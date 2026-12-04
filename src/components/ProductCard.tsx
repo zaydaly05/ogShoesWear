@@ -5,6 +5,7 @@ import { useState, ViewTransition } from "react";
 import ShoeArt from "./ShoeArt";
 import Swatch from "./Swatch";
 import Price from "./Price";
+import Stars from "./Stars";
 import { HeartIcon } from "./Icons";
 import { useStore } from "./StoreProvider";
 import { tint, type Product } from "@/lib/products";
@@ -38,6 +39,13 @@ export default function ProductCard({ p, size }: { p: Product; size?: number }) 
           <h3 className="card-title"><Link href={href}>{p.name}</Link></h3>
           <Price p={p} className="card-price" />
         </div>
+        {p.rating && p.rating.count > 0 && (
+          <p className="card-rating">
+            <Stars value={p.rating.average} size={13} />
+            <span className="visually-hidden">{t.reviews.summary(String(p.rating.average), p.rating.count)}</span>
+            <span aria-hidden="true">{p.rating.average.toFixed(1)} ({p.rating.count})</span>
+          </p>
+        )}
         <div className="card-meta">
           <span>{cat(p.category)}</span>
           <div className="swatches" role="group" aria-label={t.card.colours(p.name)}>

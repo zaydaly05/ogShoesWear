@@ -14,6 +14,8 @@ export interface Colorway {
   colors: Palette;
   /** Optional real photo, e.g. "/products/og-one-high-original.jpg" (place files in /public/products) */
   image?: string;
+  /** Every photo of this colour, in order (the first is `image`). */
+  images?: string[];
 }
 
 export interface Product {
@@ -34,6 +36,8 @@ export interface Product {
   features: string[];
   sizes?: number[];
   colorways: Colorway[];
+  /** Approved customer reviews: average stars (1 to 5) and how many. */
+  rating?: { average: number; count: number };
 }
 
 const C = {

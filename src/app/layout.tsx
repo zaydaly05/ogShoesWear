@@ -26,7 +26,9 @@ export async function generateMetadata(): Promise<Metadata> {
   applicationName: STORE.shortName,
   icons: { icon: "/assets/favicon.png", apple: "/assets/icon-192.png" },
   openGraph: { type: "website", siteName: STORE.name, images: ["/assets/logo.png"] },
-  twitter: { card: "summary" }
+  twitter: { card: "summary" },
+  // Google Merchant Center / Search Console site check (the code from their HTML-tag option)
+  ...(process.env.GOOGLE_SITE_VERIFICATION ? { verification: { google: process.env.GOOGLE_SITE_VERIFICATION } } : {})
   };
 }
 

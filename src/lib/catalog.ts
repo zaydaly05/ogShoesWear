@@ -41,6 +41,44 @@ function toProduct(r: Row, locale: Locale): Product | null {
   };
 }
 
+/** Star ratings from approved reviews, by product id. Refreshed when the admin approves or hides a review (tag "reviews"). */
+async function getRatings(): Promise<Record<string, { average: number; count: number }>> {
+  try {
+    const res = await fetch(`${URL}/rest/v1/product_ratings?select=product_id,average,count`, {
+      headers: { apikey: KEY!, Authorization: `Bearer ${KEY}` },
+      next: { revalidate: 300, tags: ["reviews"] },
+      signal: AbortSignal.timeout(6000)
+    });
+    if (!res.ok) throw new Error(`ratings HTTP ${res.status}`);
+    const rows = (await res.json()) as { product_id: string; average: number; count: number }[];
+    return Object.fromEntries(rows.map(r => [r.product_id, { average: Number(r.average), count: r.count }]));
+  } catch (e) {
+    console.error("Ratings fetch failed", e instanceof Error ? e.message : e);
+    return {};
+  }
+}
+
+export interface Review { id: string; rating: number; fit: string | null; comment: string | null; name: string | null; reply: string | null; date: string }
+
+/** Approved reviews for one shoe, newest first. */
+export async function getReviews(productUuid: string): Promise<Review[]> {
+  if (!URL || !KEY) return [];
+  try {
+    const res = await fetch(`${URL}/rest/v1/reviews?select=id,rating,fit_feedback,comment,display_name,admin_response,created_at` +
+      `&product_id=eq.${encodeURIComponent(productUuid)}&is_approved=is.true&order=created_at.desc&limit=60`, {
+      headers: { apikey: KEY, Authorization: `Bearer ${KEY}` },
+      next: { revalidate: 300, tags: ["reviews"] },
+      signal: AbortSignal.timeout(6000)
+    });
+    if (!res.ok) throw new Error(`reviews HTTP ${res.status}`);
+    const rows = (await res.json()) as { id: string; rating: number; fit_feedback: string | null; comment: string | null; display_name: string | null; admin_response: string | null; created_at: string }[];
+    return rows.map(r => ({ id: r.id, rating: r.rating, fit: r.fit_feedback, comment: r.comment, name: r.display_name, reply: r.admin_response, date: r.created_at }));
+  } catch (e) {
+    console.error("Reviews fetch failed", e instanceof Error ? e.message : e);
+    return [];
+  }
+}
+
 /** Every shoe customers can reach: listed ones plus hidden ones (so old links and bags still render). */
 export async function getAllProducts(locale: Locale = "en"): Promise<Product[]> {
   if (!URL || !KEY) return FALLBACK_PRODUCTS;
@@ -52,7 +90,9 @@ export async function getAllProducts(locale: Locale = "en"): Promise<Product[]> 
     });
     if (!res.ok) throw new Error(`catalog HTTP ${res.status}`);
     const rows = (await res.json()) as Row[];
-    return rows.map(r => toProduct(r, locale)).filter((p): p is Product => p !== null);
+    const ratings = await getRatings();
+    return rows.map(r => toProduct(r, locale)).filter((p): p is Product => p !== null)
+      .map(p => (ratings[p.uuid!] ? { ...p, rating: ratings[p.uuid!] } : p));
   } catch (e) {
     console.error("Catalogue fetch failed, using the built-in list", e instanceof Error ? e.message : e);
     return FALLBACK_PRODUCTS;

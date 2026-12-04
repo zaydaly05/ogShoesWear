@@ -19,6 +19,7 @@ export default async function AdminHome() {
   const { data, error } = await supabase.rpc("admin_overview");
   if (error || !data) return <p className="notice notice-error">The overview couldn&apos;t load. Refresh the page.</p>;
   const o = data as Overview;
+  const { count: reviewsWaiting } = await supabase.from("reviews").select("id", { count: "exact", head: true }).eq("is_approved", false).is("hidden_at", null);
   const c = o.counts ?? {};
   const todo = [
     { label: "New cash orders to confirm", n: o.new_cod, href: "/admin/orders?status=pending" },
@@ -26,7 +27,8 @@ export default async function AdminHome() {
     { label: "Confirmed, waiting to pack", n: c.confirmed ?? 0, href: "/admin/orders?status=confirmed" },
     { label: "Packed, waiting for the courier", n: c.packed ?? 0, href: "/admin/orders?status=packed" },
     { label: "Out with the courier", n: c.shipped ?? 0, href: "/admin/orders?status=shipped" },
-    { label: "Waiting for card payment", n: c.pending_payment ?? 0, href: "/admin/orders?status=pending_payment" }
+    { label: "Waiting for card payment", n: c.pending_payment ?? 0, href: "/admin/orders?status=pending_payment" },
+    { label: "Reviews to approve", n: reviewsWaiting ?? 0, href: "/admin/reviews" }
   ];
   return (
     <>
@@ -51,6 +53,7 @@ export default async function AdminHome() {
       </section>
       <section aria-labelledby="low-title">
         <h2 id="low-title">Running low</h2>
+        <p className="fine-print">After a delivery from your supplier, update every size at once with the <Link href="/admin/stock">stock sheet</Link>.</p>
         {o.low_stock.length === 0 ? <p className="empty-note">Every size has more than its low-stock level.</p> : (
           <div className="table-wrap">
             <table className="admin-table">
