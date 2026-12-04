@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, ViewTransition } from "react";
 import ShoeArt from "./ShoeArt";
 import Swatch from "./Swatch";
 import Qty from "./Qty";
+import NotifyBack from "./NotifyBack";
 import { HeartIcon } from "./Icons";
 import { useStore } from "./StoreProvider";
 import { sizesFor, tint, type Product } from "@/lib/products";
@@ -28,12 +29,14 @@ export default function ProductBuy({ p, children }: { p: Product; children: Reac
   const wished = wish.includes(p.id);
   const left = (s: number) => (stock ? stock[ci]?.[s] ?? 0 : null);
   const colourSoldOut = stock ? sizesFor(p).every(s => left(s) === 0) : false;
+  // A sold-out size can still be picked, to ask for a notification when it's back.
+  const soldOutPick = size !== null && left(size) === 0;
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const c = Number(q.get("c"));
     if (Number.isInteger(c) && c > 0 && c < p.colorways.length) setCi(c);
-    // Arriving from the shop's size filter: pick that size (cleared below if it's sold out in this colour).
+    // Arriving from the shop's size filter or a back-in-stock notification: pick that size.
     const sz = Number(q.get("size"));
     if (sizesFor(p).includes(sz)) setSize(sz);
     const ctrl = new AbortController();
@@ -44,19 +47,13 @@ export default function ProductBuy({ p, children }: { p: Product; children: Reac
     return () => ctrl.abort();
   }, [p.id, p.colorways.length]);
 
-  // If the chosen size sells out in the new colour, clear it.
-  useEffect(() => {
-    if (size !== null && left(size) === 0) setSize(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ci, stock]);
-
   const pickColour = (i: number) => {
     setCi(i);
     router.replace(`/shoes/${p.id}${i ? `?c=${i}` : ""}`, { scroll: false });
   };
 
   const add = () => {
-    if (colourSoldOut) return;
+    if (colourSoldOut || soldOutPick) return;
     if (!size) {
       setError(d.chooseSize);
       setShake(s => s + 1);
@@ -93,22 +90,29 @@ export default function ProductBuy({ p, children }: { p: Product; children: Reac
             {sizesFor(p).map(s => {
               const out = left(s) === 0;
               return (
-                <button key={s} type="button" className="size-btn" aria-pressed={size === s} disabled={out}
+                <button key={s} type="button" className="size-btn" aria-pressed={size === s} data-out={out || undefined}
                   aria-label={out ? d.soldOutSize(s) : d.eu(s)} title={out ? d.soldOut : undefined}
                   onClick={() => { setSize(s); setError(""); }}>{s}</button>
               );
             })}
           </div>
           <p className={`pd-stock${size !== null && (left(size) ?? 99) <= 3 ? " low" : ""}`} aria-live="polite">
-            {colourSoldOut ? d.colourSoldOut(cw.name)
+            {soldOutPick ? d.soldOutPicked(size, cw.name)
+              : colourSoldOut ? (cw.id ? d.colourSoldOutNotify(cw.name) : d.colourSoldOut(cw.name))
               : size !== null && left(size) !== null && left(size)! <= 3 ? d.fewLeft(left(size)!, size)
               : size !== null && left(size) !== null ? d.inStock(size) : ""}
           </p>
           <p className="pd-error" aria-live="assertive">{error}</p>
         </fieldset>
         <div className="pd-buy">
-          <Qty value={qty} onChange={setQty} label={p.name} />
-          <button className="btn btn-primary pd-add" onClick={add} disabled={colourSoldOut}>{colourSoldOut ? d.soldOut : d.add}</button>
+          {soldOutPick && cw.id ? (
+            <NotifyBack colorway={cw.id} size={size} returnTo={`/shoes/${p.id}?${ci ? `c=${ci}&` : ""}size=${size}`} />
+          ) : (
+            <>
+              <Qty value={qty} onChange={setQty} label={p.name} />
+              <button className="btn btn-primary pd-add" onClick={add} disabled={colourSoldOut || soldOutPick}>{colourSoldOut || soldOutPick ? d.soldOut : d.add}</button>
+            </>
+          )}
           <button className="icon-btn pd-wish" aria-pressed={wished} onClick={() => toggleWish(p.id)}
             aria-label={wished ? t.card.unsave(p.name) : t.card.save(p.name)}>
             <HeartIcon />

@@ -6,12 +6,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { formatMoney } from "@/lib/format";
 import { sendTestPush } from "@/app/admin/alerts-actions";
+import { currentSubscription, pushSupport, subscribeThisDevice } from "@/lib/push-client";
 
 interface Alert { id: number; order_number: string; customer_name: string; governorate: string | null; total: number; payment_method: string; pairs: number }
 
 const SEEN = "og-admin-seen-alert";
 const SOUND = "og-admin-sound";
-const VAPID = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
 
 const LINKS: [string, string][] = [
   ["/admin", "Overview"], ["/admin/orders", "Orders"], ["/admin/products", "Products"], ["/admin/products/new", "Add a shoe"],
@@ -34,11 +34,6 @@ function chime() {
     });
     setTimeout(() => ctx.close(), 1200);
   } catch { /* audio blocked until the page is clicked once */ }
-}
-
-function keyBytes(base64: string) {
-  const s = (base64 + "=".repeat((4 - (base64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/");
-  return Uint8Array.from(atob(s), c => c.charCodeAt(0));
 }
 
 type PushState = "checking" | "unsupported" | "ios" | "off" | "on" | "blocked";
@@ -93,11 +88,9 @@ export default function AdminNav() {
   // Is this device already set up for notifications?
   useEffect(() => {
     (async () => {
-      const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window.matchMedia("(display-mode: standalone)").matches);
-      if (!("serviceWorker" in navigator) || !("PushManager" in window) || !VAPID) { setPush(ios ? "ios" : "unsupported"); return; }
-      if (Notification.permission === "denied") { setPush("blocked"); return; }
-      const reg = await navigator.serviceWorker.getRegistration("/");
-      const sub = await reg?.pushManager.getSubscription();
+      const support = pushSupport();
+      if (support !== "ok") { setPush(support === "ios" ? "ios" : support === "blocked" ? "blocked" : "unsupported"); return; }
+      const sub = await currentSubscription();
       setPush(sub ? "on" : "off");
     })().catch(() => setPush("unsupported"));
   }, []);
@@ -105,15 +98,8 @@ export default function AdminNav() {
   async function turnOn() {
     setBusy(true); setMsg("");
     try {
-      const perm = await Notification.requestPermission();
-      if (perm !== "granted") { setPush(perm === "denied" ? "blocked" : "off"); return; }
-      const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
-      await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID!) });
-      const j = sub.toJSON();
-      const device = `${navigator.platform || ""} ${/Mobile/.test(navigator.userAgent) ? "phone" : "computer"}`.trim();
-      const { error } = await supabaseBrowser().rpc("admin_push_subscribe", { p: { endpoint: j.endpoint, p256dh: j.keys?.p256dh, auth: j.keys?.auth, device } });
-      if (error) { await sub.unsubscribe(); throw error; }
+      const r0 = await subscribeThisDevice("admin_push_subscribe");
+      if (r0 !== "ok") { setPush(r0 === "denied" ? "blocked" : "off"); return; }
       setPush("on");
       const r = await sendTestPush();
       setMsg(r.ok ?? r.error ?? "");
@@ -125,8 +111,7 @@ export default function AdminNav() {
   async function turnOff() {
     setBusy(true); setMsg("");
     try {
-      const reg = await navigator.serviceWorker.getRegistration("/");
-      const sub = await reg?.pushManager.getSubscription();
+      const sub = await currentSubscription();
       if (sub) {
         await supabaseBrowser().rpc("admin_push_unsubscribe", { p_endpoint: sub.endpoint });
         await sub.unsubscribe();

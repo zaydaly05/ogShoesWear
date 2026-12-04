@@ -87,6 +87,30 @@ Every order that's ready to pack (a cash order when it's placed, a card order on
 
 How it works: a database trigger records the order in `order_alerts` and calls `/api/push/new-order` on the website, which sends the notification with Web Push. No outside account is needed. The Vercel variables `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `PUSH_SECRET` are set, and `PUSH_SECRET` must match the `push_secret` entry in the Supabase vault. If you ever change it, change both.
 
+### Stock alerts
+
+Once **Notify this device** is on, the same phone also hears about stock:
+
+- **Running low:** when a size's available pairs drop to its low-stock level (2 unless you change it on the shoe), for example "OG One High, Original, EU 42: 1 left".
+- **Sold out:** when a size reaches 0. Tap the message to open that shoe and restock it.
+
+Each message is sent once as stock crosses the line, not on every sale. A database trigger on `product_variants` records the change in `stock_alerts` and calls `/api/push/stock`.
+
+### "Notify me when it's back"
+
+Sold-out sizes stay crossed out on the shoe page but can be tapped. The customer then sees **Notify me when it's back** instead of **Add to bag**. They sign in (if they aren't already), allow notifications, and when you restock that size (or a held order is cancelled and frees a pair) their phone gets "OG One High is back", in English or Arabic depending on the language they were using. Tapping it opens the shoe with that colour and size already picked. Each request is used once. Customers on iPhone need to add the site to their Home Screen first; the button tells them how.
+
+### Returns and exchanges
+
+On a **delivered** order, **Returns and exchanges** logs pairs a customer sends back:
+
+- Choose the shoe, how many pairs, and a reason.
+- **Another size or colour:** pick what to send instead (only sizes in stock can be chosen). That pair comes off your stock straight away; ship it as a new delivery.
+- **Their money back:** enter the refund (the pair's price is filled in). Card orders are refunded in your Kashier dashboard; cash orders you pay back yourself. The refund is recorded, not sent.
+- **Put the returned pair back on sale** is ticked unless the reason is "Faulty or damaged".
+
+The list above the form shows every return on the order, and each one is noted in the order history. When every pair has been sent back for a refund, the order becomes **Returned**. A partly returned order keeps its delivered status, and can no longer be stepped back to shipped. **Returned or refused** (for orders sent back whole) only puts back the pairs you haven't already logged.
+
 ### Packing slips and the sales spreadsheet
 
 - On any order, **Packing slip** opens a printable page for the box: customer, phone and address in large type, what the courier collects (or "Paid. Collect nothing"), a tick box per item, and a returns note in English and Arabic. Press **Print slip**.

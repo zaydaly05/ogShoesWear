@@ -727,11 +727,20 @@ dialog[open]::backdrop { opacity: 1; }
 }
 .size-btn:hover { background: var(--ice); }
 .size-btn[aria-pressed="true"] { background: var(--ink); color: var(--white); }
-.size-btn:disabled {
-  border-color: var(--ice); color: var(--ink-soft); cursor: not-allowed;
+/* Sold out: crossed through, but still tappable to ask for a back-in-stock notification. */
+.size-btn[data-out] {
+  border-color: var(--ice); color: var(--ink-soft);
   background: linear-gradient(to top left, transparent calc(50% - 1px), var(--ice) calc(50% - 1px), var(--ice) calc(50% + 1px), transparent calc(50% + 1px)), var(--white);
 }
-.size-btn:disabled:hover { background-color: var(--white); }
+.size-btn[data-out]:hover { background-color: var(--white); border-color: var(--ink-soft); }
+.size-btn[data-out][aria-pressed="true"], .size-btn[data-out][aria-pressed="true"]:hover {
+  border-color: var(--ink); color: var(--white);
+  background: linear-gradient(to top left, transparent calc(50% - 1px), var(--ink-soft) calc(50% - 1px), var(--ink-soft) calc(50% + 1px), transparent calc(50% + 1px)), var(--ink);
+}
+.notify-back { flex: 1; display: grid; gap: .2rem; }
+.notify-back .pd-error { margin: 0; }
+.notify-on { flex: 1; display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; padding: .7rem 1rem; border: 2px solid var(--ink); border-radius: var(--radius-sm); }
+.notify-on p { margin: 0; font-weight: 600; flex: 1; min-width: 12rem; }
 .pd-stock { font-size: var(--step--1); font-weight: 600; min-height: 1.4em; margin-top: .4rem; }
 .pd-stock.low { color: var(--coral); }
 .size-grid.shake { animation: shake .4s; }
@@ -1247,3 +1256,12 @@ a.stat:hover { background: var(--cyan-pale); }
   .alert-bar { animation: alert-in .35s cubic-bezier(.2, .8, .2, 1.2); }
   @keyframes alert-in { from { transform: translateY(1.5rem); opacity: 0; } }
 }
+
+/* Admin: returns and exchanges */
+.choice-row { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; }
+.choice-row legend { font-weight: 700; margin-bottom: .35rem; padding: 0; }
+.choice-row label { display: flex; gap: .45rem; align-items: center; font-weight: 600; }
+.choice-row input { width: 18px; height: 18px; accent-color: var(--ink); }
+.return-list { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .6rem; }
+.return-list li { padding: .7rem .9rem; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.return-list small { color: var(--ink-soft); }
