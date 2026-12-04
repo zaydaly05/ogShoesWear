@@ -1,5 +1,6 @@
 "use client";
 
+import OrderUpdates from "./OrderUpdates";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import ShoeArt from "./ShoeArt";
@@ -88,6 +89,7 @@ export default function CheckoutClient({ rates }: { rates: Record<string, number
           {user && <Link className="btn btn-ghost" href={`/account/orders/${done.id}`}>{c.track}</Link>}
           <Link className="btn btn-primary" href="/shop">{c.keepShopping}</Link>
         </div>
+        {user && <OrderUpdates />}
       </section>
     );
   }

@@ -49,7 +49,11 @@ export default function OrderActions({ number, status, method, codPaid, paidByCa
           )}
           {canReturn && (
             <button className="btn btn-ghost btn-small danger" name="status" value="returned" disabled={busy}
-              onClick={confirmIf("Mark the whole order as returned or refused? Pairs not already logged under Returns and exchanges go back on your shelf count.")}>Returned or refused</button>
+              onClick={confirmIf(status === "shipped"
+                ? "Mark as refused at the door? The pairs go back on your shelf count, and this customer is flagged on future orders."
+                : "Mark the whole order as returned? Pairs not already logged under Returns and exchanges go back on your shelf count.")}>
+              {status === "shipped" ? "Refused at the door" : "Whole order returned"}
+            </button>
           )}
         </div>
         <Result s={s1} />

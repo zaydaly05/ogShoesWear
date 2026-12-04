@@ -13,7 +13,7 @@ export default async function AdminOrders({ searchParams }: { searchParams: Prom
   const page = Math.max(1, Number(sp.page) || 1);
   const supabase = await createClient();
   let query = supabase.from("orders")
-    .select("order_number, status, payment_method, total_amount, created_at, customer_name, customer_phone, shipping_address_snapshot", { count: "exact" })
+    .select("order_number, status, payment_method, total_amount, created_at, customer_name, customer_phone, shipping_address_snapshot, refused", { count: "exact" })
     .order("created_at", { ascending: false })
     .range((page - 1) * PAGE, page * PAGE - 1);
   if (sp.status && sp.status in STATUS_LABEL) query = query.eq("status", sp.status);
@@ -29,6 +29,13 @@ export default async function AdminOrders({ searchParams }: { searchParams: Prom
   }
   const { data: orders, count, error } = await query;
   const pages = Math.max(1, Math.ceil((count ?? 0) / PAGE));
+  // How many parcels each phone on this page has refused, to flag risky cash orders.
+  const phones = [...new Set((orders ?? []).map(o => o.customer_phone))];
+  const { data: refusals } = phones.length
+    ? await supabase.from("orders").select("customer_phone").eq("refused", true).in("customer_phone", phones)
+    : { data: [] };
+  const refusedBy = new Map<string, number>();
+  for (const r of refusals ?? []) refusedBy.set(r.customer_phone, (refusedBy.get(r.customer_phone) ?? 0) + 1);
   const link = (p: number) => {
     const u = new URLSearchParams(Object.entries({ ...sp, page: String(p) }).filter(([, v]) => v) as [string, string][]);
     return `/admin/orders?${u}`;
@@ -66,11 +73,12 @@ export default async function AdminOrders({ searchParams }: { searchParams: Prom
         <ul className="order-list admin-orders">
           {orders.map(o => {
             const a = o.shipping_address_snapshot as { governorate?: string };
+            const before = (refusedBy.get(o.customer_phone) ?? 0) - (o.refused ? 1 : 0);
             return (
               <li key={o.order_number}>
                 <Link className="order-row" href={`/admin/orders/${o.order_number}`}>
                   <span className="order-no">{o.order_number}</span>
-                  <span>{o.customer_name}<br /><small>{o.customer_phone}, {a.governorate}</small></span>
+                  <span>{o.customer_name}{before > 0 && <span className="refused-tag" title={`Refused ${before} earlier ${before === 1 ? "order" : "orders"}`}>Refused {before}×</span>}<br /><small>{o.customer_phone}, {a.governorate}</small></span>
                   <span>{formatDateTime(o.created_at)}</span>
                   <span>{formatMoney(Number(o.total_amount))}<br /><small>{o.payment_method === "cod" ? "Cash" : "Card"}</small></span>
                   <span className="status-pill" data-status={o.status}>{statusLabel(o.status)}</span>

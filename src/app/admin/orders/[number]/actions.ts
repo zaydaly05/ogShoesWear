@@ -75,3 +75,16 @@ export async function logReturn(_prev: ActionState, form: FormData): Promise<Act
   done(number);
   return { ok: type === "exchange" ? "Exchange logged. Send the new pair to the customer." : "Return logged." };
 }
+
+export async function flagCustomer(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const number = String(form.get("order") ?? "");
+  const phone = String(form.get("phone") ?? "");
+  const requireCard = form.get("requireCard") === "on";
+  const note = String(form.get("note") ?? "").trim() || null;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_flag_customer", { p_phone: phone, p_require_card: requireCard, p_note: note });
+  if (error) return { error: error.message === "INVALID_PHONE" ? "This order's phone number isn't a valid Egyptian mobile." : message(error.message) };
+  revalidatePath(`/admin/orders/${number}`);
+  revalidatePath("/admin/orders");
+  return { ok: requireCard ? "Saved. This customer can only pay by card from now on." : "Saved. Cash on delivery is allowed for this customer." };
+}

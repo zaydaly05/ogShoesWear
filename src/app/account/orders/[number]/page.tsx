@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { ORDER_NUMBER } from "@/lib/orders";
 import { getI18n } from "@/lib/i18n-server";
+import OrderUpdates from "@/components/OrderUpdates";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -48,6 +49,7 @@ export default async function OrderPage({ params }: { params: Promise<{ number: 
         <span className="status-pill big" data-status={o.status}>{statusLabel(o.status)}</span>
       </header>
       <p className="notice">{t.statusHelp[o.status] ?? ""}</p>
+      {!ended && o.status !== "delivered" && <OrderUpdates />}
 
       {!ended && (
         <ol className="timeline" aria-label={op.progress}>

@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { formatMoney } from "@/lib/format";
 import { ORDER_NUMBER, formatDateTime, statusLabel } from "@/lib/orders";
 import OrderActions from "@/components/admin/OrderActions";
+import CustomerFlag from "@/components/admin/CustomerFlag";
 import ReturnForm, { type ExchangeOption, type ReturnItem } from "@/components/admin/ReturnForm";
 
 export const metadata = { title: "Order" };
@@ -19,7 +20,7 @@ export default async function AdminOrder({ params }: { params: Promise<{ number:
   if (!ORDER_NUMBER.test(number)) notFound();
   const supabase = await createClient();
   const { data: o } = await supabase.from("orders")
-    .select("id, order_number, status, payment_method, subtotal, shipping_cost, discount_amount, total_amount, created_at, customer_name, customer_phone, customer_email, shipping_address_snapshot, notes, user_id, order_items(id, variant_id, product_name_snapshot, size_color_snapshot, sku_snapshot, unit_price, quantity, returns(id, type, reason, status, refund_amount, restocked, quantity, note, created_at, exchange:product_variants(size_eu, colorway:product_colorways(color_name, product:products(name))))), shipments(carrier, tracking_number, shipped_at, delivered_at), payments(provider, status, amount, paid_at, gateway_txn_id)")
+    .select("id, order_number, status, refused, payment_method, subtotal, shipping_cost, discount_amount, total_amount, created_at, customer_name, customer_phone, customer_email, shipping_address_snapshot, notes, user_id, order_items(id, variant_id, product_name_snapshot, size_color_snapshot, sku_snapshot, unit_price, quantity, returns(id, type, reason, status, refund_amount, restocked, quantity, note, created_at, exchange:product_variants(size_eu, colorway:product_colorways(color_name, product:products(name))))), shipments(carrier, tracking_number, shipped_at, delivered_at), payments(provider, status, amount, paid_at, gateway_txn_id)")
     .eq("order_number", number).maybeSingle();
   if (!o) notFound();
   const { data: events } = await supabase.from("order_events").select("status, note, internal, created_at").eq("order_id", o.id).order("created_at");
@@ -31,6 +32,14 @@ export default async function AdminOrder({ params }: { params: Promise<{ number:
   const codPaid = payments.some(p => p.provider === "cod" && p.status === "paid");
   const paidByCard = payments.some(p => p.provider === "kashier" && p.status === "paid");
   const phoneIntl = o.customer_phone.replace(/^0/, "20");
+
+  // Earlier parcels this customer refused at the door (same phone, or same account).
+  const [{ data: refusedBefore }, { data: flag }] = await Promise.all([
+    supabase.from("orders").select("order_number, created_at").eq("refused", true).neq("id", o.id)
+      .or(o.user_id ? `customer_phone.eq.${o.customer_phone},user_id.eq.${o.user_id}` : `customer_phone.eq.${o.customer_phone}`)
+      .order("created_at", { ascending: false }).limit(10),
+    supabase.from("customer_flags").select("require_card, note").eq("customer_phone", o.customer_phone).maybeSingle()
+  ]);
 
   // Returns and exchanges: what's come back so far, and what can still come back.
   const returns = items.flatMap(it => it.returns.map(r => ({ ...r, item: it })))
@@ -82,6 +91,19 @@ export default async function AdminOrder({ params }: { params: Promise<{ number:
               <a href={`tel:${o.customer_phone}`}>{o.customer_phone}</a> · <a href={`https://wa.me/${phoneIntl}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
               {o.customer_email && <><br /><a href={`mailto:${o.customer_email}`}>{o.customer_email}</a></>}</p>
             <p>{addr.address}<br />{addr.city}, {addr.governorate}</p>
+            {o.refused && <p className="notice notice-error">This order was refused at the door.</p>}
+            {(refusedBefore?.length ?? 0) > 0 && (
+              <p className="notice notice-error">
+                Refused {refusedBefore!.length} earlier {refusedBefore!.length === 1 ? "order" : "orders"}:{" "}
+                {refusedBefore!.map((r, i) => <span key={r.order_number}>{i > 0 && ", "}<Link href={`/admin/orders/${r.order_number}`}>{r.order_number}</Link></span>)}.
+                {o.payment_method === "cod" && !flag?.require_card && " Call to confirm before shipping, or switch this customer to card only."}
+              </p>
+            )}
+            {flag?.require_card && <p className="notice">Card payment only{flag.note ? `: ${flag.note}` : "."}</p>}
+            <details className="flag-details" open={(refusedBefore?.length ?? 0) > 0 || o.refused ? true : undefined}>
+              <summary>Cash on delivery for this customer</summary>
+              <CustomerFlag number={o.order_number} phone={o.customer_phone} requireCard={Boolean(flag?.require_card)} note={flag?.note ?? null} />
+            </details>
             {o.notes && <><h3>Notes</h3><p className="pre">{o.notes}</p></>}
           </section>
           <section className="panel">

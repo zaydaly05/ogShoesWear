@@ -26,10 +26,11 @@ export async function currentSubscription() {
 }
 
 /**
- * Asks for permission, subscribes this browser and saves it for the signed-in user.
+ * Asks for permission (no prompt if it was already given), subscribes this browser and saves it
+ * for the signed-in user, with the language their messages should be in.
  * Returns "denied" or "dismissed" when the person says no.
  */
-export async function subscribeThisDevice(rpc: "push_subscribe" | "admin_push_subscribe"): Promise<"ok" | "denied" | "dismissed"> {
+export async function subscribeThisDevice(rpc: "push_subscribe" | "admin_push_subscribe", locale?: "en" | "ar"): Promise<"ok" | "denied" | "dismissed"> {
   const perm = await Notification.requestPermission();
   if (perm !== "granted") return perm === "denied" ? "denied" : "dismissed";
   const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
@@ -38,7 +39,7 @@ export async function subscribeThisDevice(rpc: "push_subscribe" | "admin_push_su
     ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID!) });
   const j = sub.toJSON();
   const device = `${navigator.platform || ""} ${/Mobile/.test(navigator.userAgent) ? "phone" : "computer"}`.trim();
-  const { error } = await supabaseBrowser().rpc(rpc, { p: { endpoint: j.endpoint, p256dh: j.keys?.p256dh, auth: j.keys?.auth, device } });
+  const { error } = await supabaseBrowser().rpc(rpc, { p: { endpoint: j.endpoint, p256dh: j.keys?.p256dh, auth: j.keys?.auth, device, locale } });
   if (error) throw error;
   return "ok";
 }

@@ -111,6 +111,26 @@ On a **delivered** order, **Returns and exchanges** logs pairs a customer sends 
 
 The list above the form shows every return on the order, and each one is noted in the order history. When every pair has been sent back for a refund, the order becomes **Returned**. A partly returned order keeps its delivered status, and can no longer be stepped back to shipped. **Returned or refused** (for orders sent back whole) only puts back the pairs you haven't already logged.
 
+### Order updates for customers
+
+After ordering (and on their order page), signed-in customers see **Get order updates on this phone**. Once they allow notifications, their phone tells them when the order is **confirmed**, **shipped** (with the courier, tracking number and how much cash to have ready), **delivered**, or **cancelled**, in English or Arabic. Tapping a message opens their order. Nothing to do on your side: the messages go out when you change an order's status. No texts or emails are sent, so there's no account to pay for. iPhone customers need to add the site to their Home Screen first; the button tells them how.
+
+### Customers who refuse cash orders
+
+- On a **shipped** order, the button is now **Refused at the door**. Using it puts the pairs back on your shelf count and marks the order as refused. On a **delivered** order the button is **Whole order returned**, which doesn't count as a refusal.
+- Every new order from the same phone number or the same account then shows **Refused N×** on the Orders list, a warning on the order with links to the earlier refusals, and "Refused N orders before: call to confirm" in the new-order notification on your phone.
+- On any order, open **Cash on delivery for this customer** and tick **Card payment only for this customer**. From then on that phone number (and any account that ordered with it) can't choose cash on delivery: checkout asks them to pay by card. Untick it to allow cash again.
+
+### Reports
+
+**Admin > Reports** shows any date range (last 7, 30 or 90 days, this month, last month, or your own dates), counted in Cairo time:
+
+- **Sales you kept:** what was ordered, minus parcels refused at the door and refunds. Also orders, pairs sold, average order, refusals (and the share of cash orders sent out that were refused), refunds, promo discounts and delivery charged.
+- **Sales per day** (per month for ranges longer than three months). Hover or tap a column for the amount; **Show as a table** lists every value.
+- **Best sellers** with how many pairs came back, **Pairs sold by size**, **Sizes that sold out** (and whether they're back in stock now), **Promo codes** with the discount each gave away, and **Where orders go** by governorate with each one's refusal rate.
+
+Unpaid card checkouts and cancelled orders are left out of every figure.
+
 ### Packing slips and the sales spreadsheet
 
 - On any order, **Packing slip** opens a printable page for the box: customer, phone and address in large type, what the courier collects (or "Paid. Collect nothing"), a tick box per item, and a returns note in English and Arabic. Press **Print slip**.

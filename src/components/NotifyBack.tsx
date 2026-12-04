@@ -32,7 +32,7 @@ export default function NotifyBack({ colorway, size, returnTo }: { colorway: str
     }
     setBusy(true); setMsg("");
     try {
-      const r = await subscribeThisDevice("push_subscribe");
+      const r = await subscribeThisDevice("push_subscribe", locale);
       if (r !== "ok") { if (r === "denied") setMsg(d.notifyBlocked); return; }
       const { error } = await supabaseBrowser().rpc("watch_stock", { p_colorway: colorway, p_size: size, p_on: true, p_locale: locale });
       if (error) { setMsg(error.message.includes("TOO_MANY_WATCHES") ? d.notifyTooMany : d.notifyFailed); return; }

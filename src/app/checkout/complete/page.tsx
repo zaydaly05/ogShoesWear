@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import ClearCart from "@/components/ClearCart";
+import OrderUpdates from "@/components/OrderUpdates";
 import { orderStatus, paymentAbandon, paymentRecord, paymentsEnabled } from "@/lib/db";
 import { outcome, toCents, verifyRedirect } from "@/lib/kashier";
 import { STORE } from "@/lib/config";
@@ -63,6 +64,7 @@ export default async function CompletePage({ searchParams }: { searchParams: Pro
           {orderNumber && <Link className="btn btn-ghost" href={`/account/orders/${orderNumber}`}>{c.track}</Link>}
           <Link className="btn btn-primary" href="/shop">{c.keepShopping}</Link>
         </div>
+        <OrderUpdates />
       </section>
     );
   }

@@ -236,7 +236,17 @@ const en = {
     cancelled: "This order was cancelled.", returned: "This order came back to us.", refunded: "This order was refunded."
   } as Record<string, string>,
   notFound: { title: "Lost a shoe?", body: "We couldn't find that page. It may have moved, or the link may be wrong.", browse: "Browse all shoes" },
+  updates: {
+    button: "Get order updates on this phone",
+    why: "We'll tell you when your order is confirmed, shipped and delivered. No texts, no emails.",
+    on: "Order updates are on for this phone.",
+    ios: "On iPhone, tap Share, then Add to Home Screen. Open the site from your Home Screen to turn on updates.",
+    blocked: "Notifications are blocked for this site. Allow them in your browser settings to get updates.",
+    unsupported: "This browser can't show notifications. You can always check your order here.",
+    failed: "That didn't work. Try again."
+  },
   errors: {
+    CARD_REQUIRED: "We can't take cash on delivery for this order. Choose Pay by card, or message us on WhatsApp.",
     SIGN_IN_REQUIRED: "Sign in to place your order.",
     EMPTY_BAG: "Your bag is empty.",
     TOO_MANY_LINES: "That is a lot of different pairs for one order. Split it into two orders.",
@@ -494,7 +504,17 @@ const ar: Dict = {
     cancelled: "الطلب ده اتلغى.", returned: "الطلب ده رجع لنا.", refunded: "تم رد مبلغ الطلب ده."
   },
   notFound: { title: "ضيّعت فردة؟", body: "مش لاقيين الصفحة دي. ممكن تكون اتنقلت أو الرابط غلط.", browse: "تصفّح كل الأحذية" },
+  updates: {
+    button: "ابعتلي تحديثات الطلب على الموبايل ده",
+    why: "هنبلّغك لما طلبك يتأكد ويتشحن ويوصل. من غير رسائل ولا إيميلات.",
+    on: "تحديثات الطلب شغالة على الموبايل ده.",
+    ios: "على الآيفون: اضغط مشاركة ثم إضافة إلى الشاشة الرئيسية. افتح الموقع من الشاشة الرئيسية علشان تشغّل التحديثات.",
+    blocked: "الإشعارات مقفولة للموقع ده. اسمح بيها من إعدادات المتصفح علشان توصلك التحديثات.",
+    unsupported: "المتصفح ده مش بيدعم الإشعارات. تقدر تتابع طلبك من هنا في أي وقت.",
+    failed: "حصلت مشكلة. جرّب تاني."
+  },
   errors: {
+    CARD_REQUIRED: "مش هنقدر نقبل الدفع عند الاستلام للطلب ده. اختار الدفع بالكارت، أو كلّمنا على واتساب.",
     SIGN_IN_REQUIRED: "سجّل الدخول علشان تأكد طلبك.",
     EMPTY_BAG: "حقيبتك فاضية.",
     TOO_MANY_LINES: "دي أنواع كتير في طلب واحد. قسّمها على طلبين.",

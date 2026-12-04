@@ -10,7 +10,7 @@ export async function POST(req: Request) {
   const alert = await readAlert(req);
   if (alert instanceof Response) return alert;
   try {
-    const data = await rpc<{ order: { number: string; name: string; governorate: string | null; total: number; method: string; pairs: number }; subs: PushSub[] } | null>(
+    const data = await rpc<{ order: { number: string; name: string; governorate: string | null; total: number; method: string; pairs: number; refused?: number }; subs: PushSub[] } | null>(
       "push_alert_payload", { p_secret: PUSH_SECRET, p_alert: alert });
     if (!data) return Response.json({ ok: true, sent: 0 });
     const o = data.order;
@@ -18,7 +18,7 @@ export async function POST(req: Request) {
     const pay = o.method === "cod" ? "cash on delivery" : "paid by card";
     const { sent, gone } = await sendPush(data.subs, {
       title: `New order ${o.number}`,
-      body: `${o.name}${o.governorate ? `, ${o.governorate}` : ""}. ${pairs}, ${formatMoney(Number(o.total))}, ${pay}.`,
+      body: `${o.name}${o.governorate ? `, ${o.governorate}` : ""}. ${pairs}, ${formatMoney(Number(o.total))}, ${pay}.${o.refused ? ` Refused ${o.refused} ${o.refused === 1 ? "order" : "orders"} before: call to confirm.` : ""}`,
       url: `/admin/orders/${o.number}`,
       tag: o.number
     });

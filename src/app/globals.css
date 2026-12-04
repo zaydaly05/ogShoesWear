@@ -16,6 +16,7 @@
 
   /* Brand indigo that stays indigo in both themes: text on volt and cyan, the logo outline */
   --brand-ink: #2B0F9A;
+  --chart: #5B4FA8;
   --on-color: #2B0F9A;
   --edge: #2B0F9A;
   --line: #D8D3EA;
@@ -66,6 +67,7 @@
    Only tokens change here; components read them. */
 :root[data-theme="dark"] {
   --ink: #EEEAFF;
+  --chart: #8F7CF0;
   --ink-deep: #07021C;
   --ink-soft: #ABA2DA;
   --cyan-pale: #183A5C;
@@ -93,6 +95,7 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
+    --chart: #8F7CF0;
     --ink: #EEEAFF;
     --ink-deep: #07021C;
     --ink-soft: #ABA2DA;
@@ -1265,3 +1268,54 @@ a.stat:hover { background: var(--cyan-pale); }
 .return-list { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .6rem; }
 .return-list li { padding: .7rem .9rem; border: 1px solid var(--line); border-radius: var(--radius-sm); }
 .return-list small { color: var(--ink-soft); }
+
+/* Order updates on the customer's phone */
+.updates-box { margin: 1.25rem auto 0; max-width: 34rem; display: grid; gap: .35rem; justify-items: center; text-align: center; }
+.updates-box .fine-print { margin: 0; }
+.updates-box.on { font-weight: 600; }
+.account-page .updates-box { margin: 0 0 1.5rem; justify-items: start; text-align: start; max-width: none; }
+.flag-details { margin-top: .75rem; }
+.flag-details summary { cursor: pointer; font-weight: 700; }
+.flag-details .flag-form { margin-top: .6rem; }
+.refused-tag { display: inline-block; margin-inline-start: .4rem; padding: 0 .45rem; border-radius: 999px; background: var(--coral); color: var(--white); font-size: .75em; font-weight: 700; vertical-align: middle; }
+
+/* Admin: reports */
+.report-ranges { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; align-items: flex-end; justify-content: space-between; margin-bottom: 1.25rem; }
+.range-pills { display: flex; flex-wrap: wrap; gap: .4rem; }
+.range-pills a { padding: .4rem .85rem; border: 2px solid var(--ink); border-radius: 999px; font-weight: 700; font-size: var(--step--1); text-decoration: none; color: var(--ink); }
+.range-pills a:hover { background: var(--ice); }
+.range-pills a[aria-current="page"] { background: var(--ink); color: var(--white); }
+.report-stats { margin-bottom: 1.25rem; }
+.report-stats .stat-hero { grid-column: span 2; background: var(--volt); color: var(--on-color); }
+.report-stats .stat-hero .stat-value { font-size: clamp(1.9rem, 4vw, 2.8rem); }
+.report-stats .stat-hero span { color: var(--on-color); }
+.stat-label { font-weight: 700; }
+.stat-value { font-variant-numeric: tabular-nums; }
+.report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 1.25rem; margin: 1.25rem 0; }
+.report-scroll { overflow-x: auto; }
+.report-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: var(--step--1); }
+.report-table th, .report-table td { padding: .55rem .5rem; text-align: start; border-bottom: 1px solid var(--line); }
+.report-table thead th { font-weight: 700; color: var(--ink-soft); }
+.report-table td { white-space: nowrap; }
+.report-table tbody th { font-weight: 600; }
+.out-word { color: var(--coral); font-weight: 700; }
+.col-chart { margin: .75rem 0 0; }
+.col-chart-plot { position: relative; width: 100%; }
+.col-chart svg { display: block; overflow: visible; }
+.col-grid { stroke: var(--line); stroke-width: 1; }
+.col-axis { fill: var(--ink-soft); font-size: 11px; font-variant-numeric: tabular-nums; }
+.col-bar { fill: var(--chart); }
+.col-bar.on { fill: var(--ink); }
+.col-chart rect:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.col-tip { position: absolute; top: -.25rem; width: 150px; pointer-events: none; display: grid; gap: .1rem; padding: .45rem .6rem; background: var(--white); border: 2px solid var(--ink); border-radius: var(--radius-sm); font-size: var(--step--1); box-shadow: 0 6px 18px var(--shoe-shadow); }
+.col-tip strong { font-size: var(--step-0); }
+.col-tip span { color: var(--ink-soft); }
+.col-table { margin-top: .5rem; font-size: var(--step--1); }
+.col-table summary { cursor: pointer; font-weight: 600; color: var(--ink-soft); }
+.col-table table { margin-top: .4rem; border-collapse: collapse; }
+.col-table th, .col-table td { padding: .2rem .8rem .2rem 0; text-align: start; font-weight: 400; font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) {
+  .report-stats { grid-template-columns: 1fr 1fr; }
+  .report-stats .stat-hero { grid-column: 1 / -1; }
+  .report-stats .stat strong { font-size: var(--step-2); }
+}
